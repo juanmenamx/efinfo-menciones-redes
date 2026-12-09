@@ -5,12 +5,13 @@ const $ = id => document.getElementById(id);
 
 function pintar(st = {}) {
   $('iniciar').disabled = !!st.corriendo;
+  $('perfiles').disabled = !!st.corriendo;
   $('detener').disabled = !st.corriendo;
   const av = st.avance || { hechos: 0, total: 0 };
   const pct = av.total ? Math.round((av.hechos / av.total) * 100) : 0;
   $('barra').firstElementChild.style.width = `${pct}%`;
   $('avance').textContent = st.corriendo
-    ? `Buscando… ${av.hechos} de ${av.total} temas`
+    ? `En curso… ${av.hechos} de ${av.total}`
     : (av.total ? `Última corrida: ${av.hechos} de ${av.total} temas` : 'Sin búsquedas en curso.');
   if (st.hoja) {
     $('hoja').style.display = 'block';
@@ -52,6 +53,10 @@ chrome.storage.onChanged.addListener((cambios, area) => {
 
 $('iniciar').onclick = async () => {
   const r = await chrome.runtime.sendMessage({ tipo: 'iniciar' });
+  if (!r.ok) alert(r.error);
+};
+$('perfiles').onclick = async () => {
+  const r = await chrome.runtime.sendMessage({ tipo: 'revisarPerfiles', sheet: $('sheetPerfiles').value.trim() });
   if (!r.ok) alert(r.error);
 };
 $('detener').onclick = () => chrome.runtime.sendMessage({ tipo: 'detener' });

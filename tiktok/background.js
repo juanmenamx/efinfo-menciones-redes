@@ -1,4 +1,6 @@
-import { getConfig, saveConfig } from './lib/config.js';
+import { getConfig, saveConfig, parseSheetId } from './lib/config.js';
+import { revisarPerfilesSheet } from './lib/perfiles.js';
+import { extraerPerfilTT } from './lib/tt-perfil.js';
 import {
   periodo, fechaLocal, horaLocal, coincidencias, nombreHoja, normalizar,
   urlBusquedaTT, urlHashtagTT, urlCuentaTT, urlVideoTT,
@@ -42,6 +44,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, responder) => {
       return { ok: true };
     },
     detener: async () => { cancelar = true; return { ok: true }; },
+    revisarPerfiles: async () => {
+      if (corriendo) return { ok: false, error: 'Ya hay una búsqueda o revisión en curso.' };
+      correrPerfiles(msg.sheet);
+      return { ok: true };
+    },
     probarTemas: async () => {
       const cfg = await getConfig();
       if (!cfg.masterSheetId) throw new Error('Primero indica el Sheet de temas.');
@@ -276,6 +283,59 @@ async function correr() {
     await bitacora(cancelar
       ? `Detenido. ${totalNuevas} menciones nuevas guardadas.`
       : `Listo. ${totalNuevas} menciones nuevas guardadas.`, 'ok');
+  } catch (e) {
+    await bitacora(e.message, 'error');
+  } finally {
+    clearInterval(despierto);
+    if (ventanaId !== null) chrome.windows.remove(ventanaId).catch(() => {});
+    corriendo = false;
+    await estado({ corriendo: false, fin: Date.now() });
+  }
+}
+
+const URL_INICIO = 'https://www.tiktok.com/';
+const PAUSA_PERFIL = 3000;
+
+async function visitarPerfil(tabId, cuenta) {
+  await chrome.tabs.update(tabId, { url: `https://www.tiktok.com/@${encodeURIComponent(cuenta)}` });
+  await dormir(800);
+  await esperarCarga(tabId);
+  await dormir(2000);
+  const [{ result: p } = {}] = await chrome.scripting.executeScript({ target: { tabId }, func: extraerPerfilTT });
+  return p || { error: 'la página no respondió' };
+}
+
+// ---------- Revisar perfiles (botón aparte) ----------
+
+async function correrPerfiles(sheetUrl) {
+  corriendo = true;
+  cancelar = false;
+  const { runState: previo = {} } = await chrome.storage.local.get('runState');
+  await chrome.storage.local.set({
+    runState: { corriendo: true, inicio: Date.now(), log: [], hoja: previo.hoja || null, avance: { hechos: 0, total: 0 } }
+  });
+  const despierto = setInterval(() => chrome.runtime.getPlatformInfo(), 20000);
+  let ventanaId = null;
+  try {
+    const cfg = await getConfig();
+    const sheetId = parseSheetId(sheetUrl || previo.hoja || '');
+    if (!sheetId) throw new Error('No hay Sheet que revisar: corre primero una búsqueda o pega la liga del Sheet.');
+    await estado({ hoja: `https://docs.google.com/spreadsheets/d/${sheetId}/edit` });
+    await bitacora('Revisando perfiles de las menciones que no están en el sistema…');
+    const ventana = await chrome.windows.create({ url: URL_INICIO, focused: true, state: 'normal', width: 1100, height: 900 });
+    ventanaId = ventana.id;
+    const tabId = ventana.tabs[0].id;
+    await esperarCarga(tabId);
+    const r = await revisarPerfilesSheet({
+      cfg, red: RED, sheetId,
+      visitar: cuenta => visitarPerfil(tabId, cuenta),
+      pausaMs: PAUSA_PERFIL,
+      bitacora,
+      avance: (hechos, total) => estado({ avance: { hechos, total } }),
+      cancelado: () => cancelar
+    });
+    await bitacora(`${cancelar ? 'Detenido' : 'Listo'}. ${r.revisadas} menciones revisadas; ${r.candidatas} candidatas a subir ` +
+      '(de México y con más de 1,000 seguidores), marcadas en amarillo.', 'ok');
   } catch (e) {
     await bitacora(e.message, 'error');
   } finally {

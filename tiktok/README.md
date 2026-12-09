@@ -41,6 +41,26 @@ Igual que las otras (ver `../x/README.md`): esta extensión tiene **su propio ID
 cliente de OAuth en el mismo proyecto de Google Cloud (Clientes → Crear cliente → Extensión de Chrome). Pega ese ID
 en `manifest.json`, recarga la extensión y en Opciones usa el mismo Sheet maestro, la IA y la clave del sistema EFINFO.
 
+## Revisar perfiles (botón aparte)
+
+En el popup, **Revisar perfiles** toma el Sheet de la última corrida (o el que pegues en el campo de al lado) y,
+para cada mención con **En el sistema = No** o **No confirmado**, visita el perfil de la cuenta y llena al final de
+la hoja de cada cliente:
+
+| Columna | Qué es |
+|---|---|
+| Seguidores | Cifra del perfil. |
+| Más de 1,000 | Sí / No. |
+| Ubicación del perfil | Lo que declara la cuenta (región de la cuenta). |
+| ¿México? | Sí / No / Incierto. Si TikTok trae la región de la cuenta (MX), se usa directo; si no, lo decide la IA con la bio, el nombre y los textos. |
+| Motivo país | Por qué. |
+| Candidata a subir | Sí si no está en el sistema, es de México y tiene más de 1,000 seguidores. La fila se pinta de **amarillo**. |
+
+- Cada cuenta se visita una sola vez por corrida y el resultado se guarda 30 días: si vuelve a aparecer, no se
+  visita otra vez.
+- Las filas ya revisadas (con *¿México?* lleno) no se vuelven a revisar; para repetir una, borra esa celda.
+- "Incierto" significa que no hay datos suficientes: revisar a mano.
+
 ## Uso y riesgos
 
 - No hace falta sesión iniciada para buscar, pero con sesión TikTok pide menos verificaciones. Usa una cuenta de

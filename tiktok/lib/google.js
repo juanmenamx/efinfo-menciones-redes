@@ -115,10 +115,14 @@ export async function crearPlantillaTemas() {
 
 // ---------- Sheet diario de resultados ----------
 
+// Columnas que llena el botón "Revisar perfiles" (al final de la hoja de cada cliente).
+export const COLUMNAS_PERFIL = ['Seguidores', 'Más de 1,000', 'Ubicación del perfil', '¿México?', 'Motivo país', 'Candidata a subir'];
+
 export const COLUMNAS = [
   'Fecha publicación', 'Tema', 'Cuenta', 'Nombre', 'Texto', 'Liga', 'Encontrada en', 'Palabras encontradas',
   'Vistas', 'Me gusta', 'Revisión IA', 'Motivo IA', 'Capturada',
-  'En el sistema', 'Detalle en el sistema'
+  'En el sistema', 'Detalle en el sistema',
+  ...COLUMNAS_PERFIL
 ];
 export const COL_LIGA = 'F';
 export const HOJA_DESCARTADAS = 'Descartadas por IA';
@@ -179,7 +183,7 @@ export async function asegurarHoja(diario, titulo, encabezados) {
   }
 }
 
-const letraColumna = i => {
+export const letraColumna = i => {
   let s = '';
   for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
   return s;
@@ -240,6 +244,48 @@ async function asegurarHojaBase(diario, titulo, encabezados) {
   await escribir(diario.id, rango(titulo, 'A1'), [encabezados]);
   await formatoEncabezado(diario.id, sheetId);
   diario.hojas.add(titulo);
+}
+
+// Todas las filas de una hoja (valores formateados).
+export async function leerHoja(id, hoja) {
+  const r = await gfetch(`${SHEETS}/${id}/values/${encodeURIComponent(rango(hoja, 'A1:ZZ'))}`);
+  return r.values || [];
+}
+
+// Escribe varios rangos de una vez: [{ range: "'Hoja'!A2", values: [[...]] }]
+export async function escribirCeldas(id, datos) {
+  if (!datos.length) return;
+  await gfetch(`${SHEETS}/${id}/values:batchUpdate`, {
+    method: 'POST',
+    body: JSON.stringify({ valueInputOption: 'RAW', data: datos })
+  });
+}
+
+// Fila en amarillo cuando "Candidata a subir" = Sí (no está en el sistema, es de México y tiene +1,000 seguidores).
+// La fórmula lleva la marca "candidata" para reconocerla y no repetirla.
+export async function asegurarColorCandidata(id, titulo, colCandidata, totalColumnas) {
+  const meta = await gfetch(`${SHEETS}/${id}?fields=` + encodeURIComponent(
+    'sheets(properties(sheetId,title),conditionalFormats(booleanRule(condition(values))))'));
+  const hoja = (meta.sheets || []).find(s => s.properties.title === titulo);
+  if (!hoja || JSON.stringify(hoja.conditionalFormats || []).includes('candidata')) return;
+  const letra = letraColumna(colCandidata);
+  await gfetch(`${SHEETS}/${id}:batchUpdate`, {
+    method: 'POST',
+    body: JSON.stringify({
+      requests: [{
+        addConditionalFormatRule: {
+          index: 0,
+          rule: {
+            ranges: [{ sheetId: hoja.properties.sheetId, startRowIndex: 1, startColumnIndex: 0, endColumnIndex: totalColumnas }],
+            booleanRule: {
+              condition: { type: 'CUSTOM_FORMULA', values: [{ userEnteredValue: `=AND($${letra}2="Sí","candidata"<>"")` }] },
+              format: { backgroundColor: { red: 1, green: 0.949, blue: 0.8 } }
+            }
+          }
+        }
+      }]
+    })
+  });
 }
 
 export async function leerColumna(id, hoja, letra) {

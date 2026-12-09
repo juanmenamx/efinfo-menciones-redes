@@ -137,3 +137,38 @@ export async function probarIA(cfg) {
   const v = await filtrarRelevancia(cfg, tema, pubs, msg => { throw new Error(msg); });
   return pubs.map(p => ({ texto: p.texto, ...v.get(p.id) }));
 }
+
+// ---------- País de perfiles ("Revisar perfiles") ----------
+
+const SISTEMA_PAIS = `Eres analista de monitoreo de medios. Para cada cuenta de redes sociales decide si es de MÉXICO
+(persona, medio, empresa o institución radicada en México o enfocada al público mexicano).
+Usa la ubicación declarada, la bio, el nombre, la categoría y los textos de sus publicaciones (modismos, lugares,
+moneda, medios mexicanos). Si no hay evidencia suficiente responde "Incierto"; no adivines.
+Responde SOLO con JSON con esta forma exacta:
+{"resultados":[{"cuenta":"@usuario","mexico":"Sí|No|Incierto","motivo":"<máx 12 palabras>"}]}`;
+
+// perfiles: [{ cuenta:'@x', nombre, ubicacion, bio, extra, textos:[...] }] -> Map '@x' -> { mexico, motivo }
+export async function clasificarPaisPerfiles(cfg, perfiles, avisar = () => {}) {
+  const r = new Map();
+  if (cfg.aiProvider === 'none' || !cfg.aiKey) {
+    perfiles.forEach(p => r.set(p.cuenta, { mexico: 'Incierto', motivo: 'IA no configurada' }));
+    return r;
+  }
+  for (let i = 0; i < perfiles.length; i += 15) {
+    const lote = perfiles.slice(i, i + 15);
+    try {
+      const texto = await llamarModelo(cfg, SISTEMA_PAIS, 'Cuentas:\n' + JSON.stringify(lote));
+      const { resultados = [] } = extraerJson(texto);
+      const porCuenta = new Map(resultados.map(x => [String(x.cuenta).toLowerCase(), x]));
+      for (const p of lote) {
+        const x = porCuenta.get(p.cuenta.toLowerCase());
+        const m = x && ['Sí', 'No', 'Incierto'].includes(x.mexico) ? x.mexico : (x && /^s/i.test(x.mexico) ? 'Sí' : 'Incierto');
+        r.set(p.cuenta, { mexico: m, motivo: x ? String(x.motivo || '') : 'La IA no la evaluó' });
+      }
+    } catch (e) {
+      avisar(`  IA (país): ${e.message}`);
+      lote.forEach(p => r.set(p.cuenta, { mexico: 'Incierto', motivo: 'Error de IA' }));
+    }
+  }
+  return r;
+}

@@ -94,6 +94,26 @@ cliente y si está sin multimedia. La hoja Resumen suma cuántas ya estaban en e
 - Columna opcional del Sheet maestro **IDs de tema EFINFO** (números separados por coma): con ella la revisión
   también dice si la nota existente ya tiene ese tema ("mismo tema").
 
+## Revisar perfiles (botón aparte)
+
+En el popup, **Revisar perfiles** toma el Sheet de la última corrida (o el que pegues en el campo de al lado) y,
+para cada mención con **En el sistema = No** o **No confirmado**, visita el perfil de la cuenta y llena al final de
+la hoja de cada cliente:
+
+| Columna | Qué es |
+|---|---|
+| Seguidores | Cifra del perfil. |
+| Más de 1,000 | Sí / No. |
+| Ubicación del perfil | Lo que declara la cuenta (dirección de la cuenta de empresa, si la tiene). |
+| ¿México? | Sí / No / Incierto. Lo decide la IA con la bio, el nombre, la categoría, la dirección y los textos de sus publicaciones. |
+| Motivo país | Por qué. |
+| Candidata a subir | Sí si no está en el sistema, es de México y tiene más de 1,000 seguidores. La fila se pinta de **amarillo**. |
+
+- Cada cuenta se visita una sola vez por corrida y el resultado se guarda 30 días: si vuelve a aparecer, no se
+  visita otra vez.
+- Las filas ya revisadas (con *¿México?* lleno) no se vuelven a revisar; para repetir una, borra esa celda.
+- "Incierto" significa que no hay datos suficientes: revisar a mano.
+
 ## Riesgo de bloqueo
 
 Meta es más estricto que X con la automatización. Todo lo del README de X aplica con más razón:

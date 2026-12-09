@@ -124,6 +124,26 @@ cliente y si está sin multimedia. La hoja Resumen suma cuántas ya estaban en e
 - Si X cambia el diseño de su página, el extractor (`lib/x-scraper.js`) puede requerir ajuste.
 - Muchos temas seguidos pueden hacer que X pida esperar; la extensión hace una pausa y continúa.
 
+## Revisar perfiles (botón aparte)
+
+En el popup, **Revisar perfiles** toma el Sheet de la última corrida (o el que pegues en el campo de al lado) y,
+para cada mención con **En el sistema = No** o **No confirmado**, visita el perfil de la cuenta y llena al final de
+la hoja de cada cliente:
+
+| Columna | Qué es |
+|---|---|
+| Seguidores | Cifra del perfil. |
+| Más de 1,000 | Sí / No. |
+| Ubicación del perfil | Lo que declara la cuenta (ubicación del perfil; si X muestra "Cuenta basada en" en *Acerca de esta cuenta*, se usa ese país). |
+| ¿México? | Sí / No / Incierto. Si la cuenta declara el país ("Cuenta basada en"), se usa directo; si no, lo decide la IA con ubicación, bio, nombre y textos. |
+| Motivo país | Por qué. |
+| Candidata a subir | Sí si no está en el sistema, es de México y tiene más de 1,000 seguidores. La fila se pinta de **amarillo**. |
+
+- Cada cuenta se visita una sola vez por corrida y el resultado se guarda 30 días: si vuelve a aparecer, no se
+  visita otra vez.
+- Las filas ya revisadas (con *¿México?* lleno) no se vuelven a revisar; para repetir una, borra esa celda.
+- "Incierto" significa que no hay datos suficientes: revisar a mano.
+
 ## Riesgo de bloqueo en X
 
 X no puede detectar ni bloquear la extensión como tal; lo que puede hacer es **limitar o suspender la cuenta de X**
