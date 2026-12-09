@@ -29,7 +29,7 @@
   },
   "options_page": "options.html",
   "oauth2": {
-    "client_id": "PEGAR_AQUI_EL_CLIENT_ID.apps.googleusercontent.com",
+    "client_id": "293689296008-8kd83l9nikbr384n7v84lflqtu82758i.apps.googleusercontent.com",
     "scopes": [
       "https://www.googleapis.com/auth/spreadsheets",
       "https://www.googleapis.com/auth/drive.file"
