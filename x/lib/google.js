@@ -118,7 +118,7 @@ export async function crearPlantillaTemas() {
 export const COLUMNAS = [
   'Fecha publicación', 'Tema', 'Cuenta', 'Nombre', 'Texto', 'Liga', 'Palabras encontradas',
   'Respuestas', 'Reposts', 'Me gusta', 'Vistas', 'Revisión IA', 'Motivo IA', 'Capturada',
-  'En el sistema', 'Detalle en el sistema'
+  'En el sistema', 'Detalle en el sistema', 'Encontrada en'
 ];
 export const COL_LIGA = 'F';
 export const HOJA_DESCARTADAS = 'Descartadas por IA';

@@ -8,7 +8,7 @@ las entregan en Google Sheets (un archivo por día o por periodo, con una hoja p
 | X (Twitter) | [`x/`](x/) | Primera versión en pruebas |
 | Instagram | [`instagram/`](instagram/) | Primera versión en pruebas |
 | Facebook | — | Por definir |
-| TikTok | — | Por definir |
+| TikTok | [`tiktok/`](tiktok/) | Primera versión en pruebas |
 
 ## Cómo está organizado
 

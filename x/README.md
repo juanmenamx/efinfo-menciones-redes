@@ -22,6 +22,13 @@ Si se corre varias veces el mismo día, solo agrega las menciones que no estaban
 Usa la sesión de X que esté abierta en ese Chrome. **Usa una cuenta de X de trabajo**, no personal:
 X prohíbe la recolección automatizada en sus términos y puede limitar o bloquear cuentas que buscan mucho.
 
+## Fuentes por tema
+
+- **Búsqueda**: las palabras clave y los hashtags de la columna **Hashtags** van en una sola búsqueda con OR.
+- **Cuentas a vigilar**: por cada cuenta de la columna **Cuentas a vigilar** se hace una búsqueda `from:cuenta`
+  en el periodo (todo lo que publicó; la IA decide qué es relevante).
+- La columna **Encontrada en** (al final) dice qué fuente trajo cada publicación.
+
 ## Sheet maestro de temas
 
 | Cliente | Tema | Palabras clave | Excluir | Contexto para la IA | Activo |

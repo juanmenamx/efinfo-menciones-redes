@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "EFINFO Menciones en TikTok",
+  "version": "0.1.0",
+  "description": "Localiza menciones en TikTok (búsqueda, hashtags y cuentas) de los temas de cada cliente y las entrega en un Google Sheet con una hoja por cliente.",
+  "permissions": [
+    "identity",
+    "storage",
+    "tabs",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://www.tiktok.com/*",
+    "https://sheets.googleapis.com/*",
+    "https://www.googleapis.com/*",
+    "https://api.openai.com/*",
+    "https://api.anthropic.com/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://pmedia.efinf.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Menciones en TikTok"
+  },
+  "options_page": "options.html",
+  "oauth2": {
+    "client_id": "PEGAR_AQUI_EL_CLIENT_ID.apps.googleusercontent.com",
+    "scopes": [
+      "https://www.googleapis.com/auth/spreadsheets",
+      "https://www.googleapis.com/auth/drive.file"
+    ]
+  }
+}

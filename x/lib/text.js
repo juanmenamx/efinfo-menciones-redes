@@ -78,18 +78,42 @@ export function inicioVentana(ventana, ahora = new Date()) {
 
 // Consulta de búsqueda avanzada de X:
 //   (a OR "b c") -x -"y z" since:YYYY-MM-DD until:YYYY-MM-DD lang:es
+// Hashtags de la columna "Hashtags" (sin #) que no estén ya como palabra clave.
+export function hashtagsDeTema(tema) {
+  const ya = new Set(tema.palabras.map(p => normalizar(p).replace(/^#/, '')));
+  return [...new Set((tema.hashtags || []).map(h => h.replace(/^#/, '').trim()).filter(Boolean))]
+    .filter(h => !ya.has(normalizar(h)));
+}
+
+// Cuentas a vigilar: columna "Cuentas a vigilar" (sin @).
+export function cuentasDeTema(tema) {
+  return [...new Set((tema.cuentas || []).map(c => c.replace(/^@/, '').trim()).filter(Boolean))];
+}
+
+function periodoX(desde, hasta) {
+  // X interpreta since:/until: en UTC; se deja un día de margen y se filtra por hora exacta en el navegador.
+  const margen = new Date(desde.getTime() - 24 * 3600 * 1000);
+  let q = ` since:${margen.toISOString().slice(0, 10)}`;
+  if (hasta) q += ` until:${new Date(hasta.getTime() + DIA).toISOString().slice(0, 10)}`;
+  return q;
+}
+
+// Todo lo que publicó una cuenta en el periodo:  from:cuenta since:... until:...
+export function consultaCuentaX(cuenta, desde, idioma = 'es', hasta = null) {
+  let q = `from:${cuenta}` + periodoX(desde, hasta);
+  if (idioma && idioma !== 'todos') q += ` lang:${idioma}`;
+  return q;
+}
+
+export function urlConsultaX(q) {
+  return `https://x.com/search?q=${encodeURIComponent(q)}&src=typed_query&f=live`;
+}
+
 export function consultaX(tema, desde, idioma = 'es', hasta = null) {
-  const kws = tema.palabras.map(termino);
+  const kws = [...tema.palabras, ...hashtagsDeTema(tema).map(h => '#' + h)].map(termino);
   let q = kws.length > 1 ? `(${kws.join(' OR ')})` : (kws[0] || '');
   for (const ex of tema.excluir) q += ` -${termino(ex)}`;
-  // X interpreta since: en UTC; restamos un día para no perder la mañana y
-  // luego filtramos por hora exacta en el navegador.
-  const margen = new Date(desde.getTime() - 24 * 3600 * 1000);
-  q += ` since:${margen.toISOString().slice(0, 10)}`;
-  if (hasta) {
-    // until: es exclusivo y en UTC; sumamos un día de margen y filtramos en el navegador.
-    q += ` until:${new Date(hasta.getTime() + DIA).toISOString().slice(0, 10)}`;
-  }
+  q += periodoX(desde, hasta);
   if (idioma && idioma !== 'todos') q += ` lang:${idioma}`;
   return q;
 }

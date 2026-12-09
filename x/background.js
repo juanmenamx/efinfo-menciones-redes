@@ -1,5 +1,8 @@
 import { getConfig, saveConfig } from './lib/config.js';
-import { periodo, fechaLocal, horaLocal, urlBusquedaX, coincidencias, nombreHoja } from './lib/text.js';
+import {
+  periodo, fechaLocal, horaLocal, urlBusquedaX, urlConsultaX, consultaCuentaX, coincidencias, nombreHoja,
+  hashtagsDeTema, cuentasDeTema
+} from './lib/text.js';
 import {
   leerTemas, crearPlantillaTemas, sheetDelDia, asegurarHoja, leerColumna, agregarFilas,
   COLUMNAS, COL_LIGA, HOJA_DESCARTADAS, COLUMNAS_DESCARTADAS, COL_LIGA_DESCARTADAS,
@@ -83,10 +86,11 @@ function esperarCarga(tabId, maxMs = 30000) {
 
 // ---------- búsqueda de un tema en X ----------
 
-async function buscarTemaEnX(tabId, tema, per, cfg) {
+// Una fuente = una búsqueda en X (palabras clave y hashtags del tema, o from:cuenta).
+async function buscarEnX(tabId, url, per, cfg) {
   const tab = await chrome.tabs.get(tabId);
   const { desde, hasta } = per;
-  await chrome.tabs.update(tabId, { url: urlBusquedaX(tema, desde, cfg.idioma, hasta) });
+  await chrome.tabs.update(tabId, { url });
   await dormir(800);
   await esperarCarga(tabId);
   await dormir(2000);
@@ -165,22 +169,46 @@ async function correr() {
       const tema = temas[i];
       await bitacora(`[${tema.cliente}] ${tema.tema}: buscando…`);
 
-      let publicaciones = [];
-      let motivo = '';
-      try {
-        ({ publicaciones, motivo } = await buscarTemaEnX(tabId, tema, per, cfg));
-      } catch (e) {
-        if (/sesión de X/.test(e.message)) throw e;
-        motivo = `error: ${e.message}`;
-        await bitacora(`  ${motivo}`, 'error');
+      // Fuentes: la búsqueda del tema (palabras clave + hashtags) y una búsqueda from: por cada cuenta a vigilar
+      const fuentes = [
+        { nombre: 'búsqueda', url: urlBusquedaX(tema, per.desde, cfg.idioma, per.hasta) },
+        ...cuentasDeTema(tema).map(c => ({ nombre: '@' + c, url: urlConsultaX(consultaCuentaX(c, per.desde, cfg.idioma, per.hasta)) }))
+      ];
+      const hashtags = hashtagsDeTema(tema);
+      if (hashtags.length || fuentes.length > 1) {
+        await bitacora(`  Fuentes: búsqueda${hashtags.length ? ` (con ${hashtags.map(h => '#' + h).join(', ')})` : ''}` +
+          `${fuentes.length > 1 ? `, ${fuentes.slice(1).map(f => f.nombre).join(', ')}` : ''}.`);
       }
-      await bitacora(`  ${publicaciones.length} publicaciones en el periodo${motivo ? ` (${motivo})` : ''}.`);
+      const porId = new Map();
+      const motivos = [];
+      for (const fuente of fuentes) {
+        if (cancelar) break;
+        try {
+          const r = await buscarEnX(tabId, fuente.url, per, cfg);
+          for (const p of r.publicaciones) {
+            const e = porId.get(p.id) || { ...p, fuentes: new Set() };
+            e.fuentes.add(fuente.nombre);
+            porId.set(p.id, e);
+          }
+          if (fuentes.length > 1) await bitacora(`  ${fuente.nombre}: ${r.publicaciones.length}${r.motivo ? ` (${r.motivo})` : ''}.`);
+          if (r.motivo) motivos.push(fuentes.length > 1 ? `${fuente.nombre}: ${r.motivo}` : r.motivo);
+          if (r.motivo && r.motivo.startsWith('X limitó')) break;
+        } catch (e) {
+          if (/sesión de X/.test(e.message)) throw e;
+          motivos.push(`${fuente.nombre}: error ${e.message}`);
+          await bitacora(`  ${fuente.nombre}: error ${e.message}`, 'error');
+        }
+        if (fuentes.length > 1) await dormir(3000 + Math.random() * 3000);
+      }
+      const publicaciones = [...porId.values()].map(p => ({ ...p, encontradaEn: [...p.fuentes].join(', ') }));
+      const motivo = motivos.join('; ');
+      await bitacora(`  ${publicaciones.length} publicaciones en el periodo${motivo && fuentes.length === 1 ? ` (${motivo})` : ''}.`);
 
       const veredictos = await filtrarRelevancia(cfg, tema, publicaciones, m => bitacora(m, 'aviso'));
       const capturada = horaLocal();
       const fila = (p, v) => [
         horaLocal(new Date(p.ts)), tema.tema, p.cuenta, p.nombre, p.texto, p.liga,
-        coincidencias(`${p.texto} ${p.cuenta} ${p.nombre}`, tema.palabras).join(', ') || '(en enlace o imagen)',
+        coincidencias(`${p.texto} ${p.cuenta} ${p.nombre}`, [...tema.palabras, ...hashtagsDeTema(tema)]).join(', ') || '(en enlace o imagen)',
         p.respuestas, p.reposts, p.meGusta, p.vistas,
         v.relevante === true ? 'Relevante' : 'Sin revisar', v.motivo, capturada
       ];
@@ -189,10 +217,12 @@ async function correr() {
       const descartadas = [];
       for (const p of publicaciones) {
         const v = veredictos.get(p.id) || { relevante: null, motivo: '' };
-        (v.relevante === false ? descartadas : relevantes).push(fila(p, v));
+        const f = fila(p, v);
+        f.encontradaEn = p.encontradaEn;
+        (v.relevante === false ? descartadas : relevantes).push(f);
       }
-      // las descartadas se marcan como tales
-      descartadas.forEach(f => { f[11] = 'Descartada'; });
+      // las descartadas se marcan como tales (sin revisión en el sistema)
+      descartadas.forEach(f => { f[11] = 'Descartada'; f.push('', '', f.encontradaEn); });
 
       const hojaCliente = nombreHoja(tema.cliente);
       await asegurarHoja(diario, hojaCliente, COLUMNAS);
@@ -204,7 +234,7 @@ async function correr() {
       for (const f of nuevas) {
         const r = enSistema.get(f[5]) || { estado: 'Sin revisar', detalle: '' };
         if (r.estado === 'Sí' || r.estado === 'Probable') yaEnSistema++;
-        f.push(r.estado, r.detalle);
+        f.push(r.estado, r.detalle, f.encontradaEn);
       }
       await agregarFilas(diario.id, hojaCliente, nuevas);
       totalNuevas += nuevas.length;
