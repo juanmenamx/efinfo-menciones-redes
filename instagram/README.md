@@ -1,0 +1,77 @@
+# EFINFO · Menciones en Instagram (extensión de Chrome)
+
+Hermana de la extensión de X: usa el mismo Sheet maestro de temas, la misma IA y entrega un Google Sheet
+("Menciones Instagram - AAAA-MM-DD", o con el periodo en el nombre) con una hoja por cliente, Resumen y
+Descartadas por IA.
+
+> **Estado: primera versión.** Recolección (búsqueda, hashtags, perfiles) y lectura de publicaciones probadas
+> contra Instagram real con sesión iniciada; falta la primera corrida completa de punta a punta.
+
+## Qué revisa por cada tema
+
+Instagram no tiene una búsqueda "más reciente" como X, así que cada tema se revisa en tres tipos de fuente:
+
+| Fuente | De dónde sale | Página |
+|---|---|---|
+| **Búsqueda** | Cada palabra clave que no empieza con @ ni # | `instagram.com/explore/search/keyword/?q=…` |
+| **Hashtag** | Columna **Hashtags**; si está vacía, se arman con las palabras clave (`Deepal S07` → `#deepals07`) | `instagram.com/explore/tags/…` (Instagram la redirige a la búsqueda con "#") |
+| **Cuenta** | Columna **Cuentas a vigilar** y las palabras clave que empiezan con @ | `instagram.com/<cuenta>/` |
+
+Búsqueda y hashtags muestran lo que Instagram considera "destacado", no todo en orden de fecha. Por eso:
+
+- La extensión saca la **fecha de publicación del código de cada publicación**, sin abrirla, y descarta lo
+  que queda fuera del periodo.
+- Las cuentas a vigilar sí van en orden de fecha y se revisan hasta llegar al inicio del periodo. Es la fuente
+  más confiable para cuentas oficiales, medios e influencers del cliente.
+
+Después abre cada publicación nueva del periodo (con pausas de 1.5–3 s) para leer cuenta, texto, me gusta y
+comentarios, filtra idioma y palabras excluidas, pasa el resto por la IA y escribe el Sheet.
+
+## Sheet maestro de temas
+
+Las mismas columnas que la extensión de X, más dos opcionales (la extensión de X las ignora):
+
+| Cliente | Tema | Palabras clave | Excluir | Contexto para la IA | Activo | Hashtags | Cuentas a vigilar |
+|---|---|---|---|---|---|---|---|
+| CHANGAN | Lanzamientos Changan | Changan, Deepal, Avatr | Chang An Road | Lanzamientos de nuevos modelos de Changan en México | sí | changan, changanmexico, deepal | changan.mx, deepal.mx |
+
+Los hashtags van sin `#` y las cuentas sin `@` (también se aceptan con ellos).
+
+## Columnas del Sheet de resultados
+
+Fecha publicación · Tema · Cuenta · Texto · Liga · Tipo (Publicación/Reel) · Encontrada en (qué búsqueda,
+hashtag o cuenta la trajo) · Palabras encontradas · Me gusta · Comentarios · Revisión IA · Motivo IA · Capturada.
+
+La fecha sale del código de la publicación y puede diferir unos minutos de la que muestra Instagram.
+
+## Idioma
+
+Instagram no marca el idioma de cada publicación. Con "Solo español" la extensión estima el idioma por las
+palabras más frecuentes del texto; los textos que son solo hashtags o emojis se aceptan y la IA decide.
+
+## Instalación
+
+Igual que la de X (ver `../x/README.md`), con una diferencia: **esta extensión tiene su propio ID**, así que
+necesita su propio ID de cliente de OAuth.
+
+1. `chrome://extensions` → Modo de desarrollador → **Cargar descomprimida** → esta carpeta. Copia el ID.
+2. En Google Cloud, en el mismo proyecto, **Google Auth Platform → Clientes → Crear cliente → Extensión de Chrome**
+   con ese ID.
+3. Pega el ID de cliente en `manifest.json` (`oauth2.client_id`) y recarga la extensión.
+4. En Opciones pega el **mismo Sheet maestro** que usa la de X, el proveedor de IA y su clave.
+
+## Uso
+
+1. Inicia sesión en instagram.com en ese Chrome, con una **cuenta de trabajo**.
+2. Ícono → **Buscar menciones**. Se abre una ventana aparte: déjala **visible**, porque Instagram no carga
+   más publicaciones en una ventana oculta.
+
+## Riesgo de bloqueo
+
+Meta es más estricto que X con la automatización. Todo lo del README de X aplica con más razón:
+
+- Cuenta de trabajo exclusiva para esto, con algo de uso normal antes de ponerla a buscar.
+- Pocas corridas al día y pocos temas al principio; sube poco a poco.
+- Si Instagram pide verificación o "inténtalo más tarde", la extensión hace una pausa de 3 minutos o se detiene
+  y lo anota en la bitácora. Resuelve la verificación a mano antes de volver a correr.
+- Mantén bajo el **máximo por fuente** (80 por defecto): cada publicación nueva del periodo se abre una vez.

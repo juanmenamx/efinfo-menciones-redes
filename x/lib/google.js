@@ -43,7 +43,9 @@ export async function titulosDeHojas(id) {
 
 // ---------- Sheet maestro de temas ----------
 
-export const ENCABEZADOS_TEMAS = ['Cliente', 'Tema', 'Palabras clave', 'Excluir', 'Contexto para la IA', 'Activo'];
+export const ENCABEZADOS_TEMAS = [
+  'Cliente', 'Tema', 'Palabras clave', 'Excluir', 'Contexto para la IA', 'Activo', 'Hashtags', 'Cuentas a vigilar'
+];
 
 export async function leerTemas(id) {
   const { hojas } = await titulosDeHojas(id);
@@ -60,6 +62,8 @@ export async function leerTemas(id) {
   const iExcluir = col('excluir');
   const iContexto = col('contexto');
   const iActivo = col('activo');
+  const iHashtags = col('hashtags');
+  const iCuentas = col('cuentas');
   if (iCliente < 0 || iPalabras < 0) {
     throw new Error(`La hoja "${hoja}" debe tener columnas "Cliente" y "Palabras clave".`);
   }
@@ -78,7 +82,9 @@ export async function leerTemas(id) {
       tema: celda(fila, iTema) || palabras[0],
       palabras,
       excluir: separarLista(celda(fila, iExcluir)),
-      contexto: celda(fila, iContexto)
+      contexto: celda(fila, iContexto),
+      hashtags: separarLista(celda(fila, iHashtags)).map(h => h.replace(/^#/, '')),
+      cuentas: separarLista(celda(fila, iCuentas)).map(c => c.replace(/^@/, ''))
     });
   });
   return temas;
@@ -95,8 +101,9 @@ export async function crearPlantillaTemas() {
   const valores = [
     ENCABEZADOS_TEMAS,
     ['CHANGAN', 'Lanzamientos Changan', 'Changan, Deepal, Avatr', 'Chang An Road',
-      'Lanzamientos, presentaciones y preventas de nuevos modelos de la marca de autos Changan en México', 'sí'],
-    ['CLIENTE EJEMPLO', 'Marca principal', 'Marca X, @marcax, #MarcaX', '', 'Menciones de la marca X (empresa de ...)', 'no']
+      'Lanzamientos, presentaciones y preventas de nuevos modelos de la marca de autos Changan en México', 'sí',
+      'changan, changanmexico, deepal', ''],
+    ['CLIENTE EJEMPLO', 'Marca principal', 'Marca X, @marcax, #MarcaX', '', 'Menciones de la marca X (empresa de ...)', 'no', 'marcax', 'marcax_oficial']
   ];
   await escribir(nuevo.spreadsheetId, rango('Temas', 'A1'), valores);
   await formatoEncabezado(nuevo.spreadsheetId, nuevo.sheets[0].properties.sheetId);

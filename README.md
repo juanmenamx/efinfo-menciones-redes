@@ -6,7 +6,7 @@ las entregan en Google Sheets (un archivo por día o por periodo, con una hoja p
 | Red | Carpeta | Estado |
 |---|---|---|
 | X (Twitter) | [`x/`](x/) | Primera versión en pruebas |
-| Instagram | — | Por definir |
+| Instagram | [`instagram/`](instagram/) | Primera versión en pruebas |
 | Facebook | — | Por definir |
 | TikTok | — | Por definir |
 
@@ -18,8 +18,11 @@ Cada red es una extensión independiente en su carpeta. Todas comparten la misma
 - **Filtro de falsos positivos** con la IA que se configure (OpenAI, Claude o Gemini).
 - **Entrega** en Google Sheets con una hoja por cliente, Resumen y Descartadas por IA.
 
-Los archivos `lib/config.js`, `lib/text.js`, `lib/google.js` y `lib/ai.js` son comunes; lo que cambia por red es el
-lector de resultados (`lib/<red>-scraper.js`) y la URL de búsqueda.
+Los archivos `lib/config.js`, `lib/text.js`, `lib/google.js` y `lib/ai.js` son comunes (cada extensión lleva su copia);
+lo que cambia por red es el lector de resultados (`lib/<red>-scraper.js`), las URL de búsqueda y las columnas del Sheet.
+
+El Sheet maestro de temas es el mismo para todas. Instagram usa además las columnas opcionales **Hashtags** y
+**Cuentas a vigilar**.
 
 La instalación, el uso, el formato del Sheet de temas y los riesgos de bloqueo están en el README de cada extensión:
 [x/README.md](x/README.md).

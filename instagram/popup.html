@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="estilos.css">
+  <style>
+    body { width: 380px; }
+    #barra { height: 6px; background: #e8eaed; border-radius: 3px; margin: 10px 0 4px; overflow: hidden; }
+    #barra div { height: 100%; width: 0; background: var(--azul); transition: width .3s; }
+    #log {
+      height: 220px; overflow-y: auto; background: #f8f9fa; border: 1px solid var(--borde);
+      border-radius: 4px; padding: 6px; font-family: Consolas, monospace; font-size: 11px; margin-top: 8px;
+    }
+    #log div { margin-bottom: 2px; }
+    #hoja { margin-top: 8px; display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Menciones en Instagram</h1>
+    <p id="sub">EFINFO · Monitoreo de redes</p>
+  </header>
+  <main>
+    <div class="fila">
+      <button id="iniciar">Buscar menciones</button>
+      <button id="detener" class="sec" disabled>Detener</button>
+      <a href="#" id="opciones" style="margin-left:auto">Opciones</a>
+    </div>
+    <div id="barra"><div></div></div>
+    <small id="avance">Sin búsquedas en curso.</small>
+    <div id="hoja">📄 <a id="hojaLiga" href="#" target="_blank">Abrir Google Sheet del día</a></div>
+    <div id="log"></div>
+  </main>
+  <script src="popup.js" type="module"></script>
+</body>
+</html>
