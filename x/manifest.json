@@ -2,6 +2,7 @@
   "manifest_version": 3,
   "name": "EFINFO Menciones en X",
   "version": "0.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoZsrvMztJevA7ovfsqo9rVisw6/y/TxTB7yyk3zJhPfrvfWg9Fl8dLT+Cb7pDmUbFTP28vyP7xGHK8HA5XwBKvv70vxyAnK81b8lPiIHMzBq7S0eXeGggKfrPwBPsrC7VstBsG/tbvp+Y5G1IZ3fBst+bcAOvvG1ZoKNrrBsLtymdixw3cBwHtP6CEQ+ynAzQWnq9SWJK+n8q8fgM7ROC1QYMtNoNCd2xXF5mI7G41gMLLsLrBb7bkR8NQoR+Zh4k20+pg9vWIw0vSLIsVOhsZ+yYtkhWUNuQTaFibkodPTxM7C1dl5ELKwg2q8+z2xVbKoC2WmKC+Qt9q42AbnHRQIDAQAB",
   "description": "Localiza menciones en X de los temas de cada cliente y las entrega en un Google Sheet diario con una hoja por cliente.",
   "permissions": [
     "identity",

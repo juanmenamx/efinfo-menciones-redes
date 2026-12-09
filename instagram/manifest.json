@@ -2,6 +2,7 @@
   "manifest_version": 3,
   "name": "EFINFO Menciones en Instagram",
   "version": "0.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5hhDkmrg/H5aPs69wQ7UaGebkG1WHVWDyJhHujMkrmUP1JusQzeFn+hv4sNS+4tBuE88omh8z0fepZKK6Vu121GIY6jAPIrh5LkuF7+hytPXxHChtjDQGuAvYOUIfpdeWWN7BZSmIQsnv6RJPf0T0WbR/CtFwz9/iinoAWMZdhwa79EjqMq99t0xpmNvW9IPvc0ZaP5SsE37GyxtZ7Iu1h/ZhH/IhR5CY/S3E/V60n1U9EuKrVH5m2vQIez6fQyLrgq1k8N10q8RRZ5TWr+UM194W4rYhcV0B464KtHc09cvADLnzVe2aMkmr+yalXshmBh47Ovlfg+c8sY5cqblQwIDAQAB",
   "description": "Localiza menciones en Instagram (búsqueda, hashtags y cuentas) de los temas de cada cliente y las entrega en un Google Sheet con una hoja por cliente.",
   "permissions": [
     "identity",

@@ -2,6 +2,7 @@
   "manifest_version": 3,
   "name": "EFINFO Menciones en TikTok",
   "version": "0.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0IBW8V1qJai39e+uBU4OnqXl+yTfOBXbkQYK4+YkiP8O/1j7+pxfjB6+EXNPhCgVAgQxqajI9BI5hJGZMT51BZqlMvgFr3DqDJ6ufP+hot4zjKQ71v/YcwbCDA+OM44xD4fwlaXkZVkjwuhl5Y/ioIDg2sPRcmCCfY6rxHtdGRElVdmiZOjcuXs7MP1gLNcEqp2DdmEE+/3nbplYAzf/CcIjk58ApI4P2z06prtgQtwDr2SsLw0SixhNfRpDI1zf05kR/6nKbCSUqR4AP3qbh0YTviMwA2Uny54LYfw+2k6pzjanfZiYYae4jo+viTyJ2h+KSFtw8oE+999D8S+/hwIDAQAB",
   "description": "Localiza menciones en TikTok (búsqueda, hashtags y cuentas) de los temas de cada cliente y las entrega en un Google Sheet con una hoja por cliente.",
   "permissions": [
     "identity",

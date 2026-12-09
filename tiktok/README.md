@@ -7,6 +7,10 @@ una hoja por cliente, Resumen y Descartadas por IA. Las filas que ya están en e
 > **Estado: primera versión.** Búsqueda, hashtag y perfil probados contra TikTok real; falta la primera corrida
 > completa de punta a punta.
 
+
+> **ID fijo de esta extensión:** `ibnckfjknjjfaljkinlnhjnaefimjohb` (lo fija el campo `key` del manifest; es el mismo en todas las PCs).
+> El cliente de OAuth en Google Cloud se da de alta una sola vez con este ID. Ver el README principal.
+
 ## Qué revisa por cada tema
 
 | Fuente | De dónde sale | Página |

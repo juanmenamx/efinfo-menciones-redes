@@ -9,6 +9,10 @@ Busca en X las menciones de los temas de cada cliente y las entrega en un **Goog
 
 Si se corre varias veces el mismo día, solo agrega las menciones que no estaban (compara por liga).
 
+
+> **ID fijo de esta extensión:** `cbmgmnodaghlcchihedbmapjladegepn` (lo fija el campo `key` del manifest; es el mismo en todas las PCs).
+> El cliente de OAuth en Google Cloud se da de alta una sola vez con este ID. Ver el README principal.
+
 ## Cómo funciona
 
 1. Lee los temas del **Google Sheet maestro** (hoja `Temas`).

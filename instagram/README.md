@@ -7,6 +7,10 @@ Descartadas por IA.
 > **Estado: primera versión.** Recolección (búsqueda, hashtags, perfiles) y lectura de publicaciones probadas
 > contra Instagram real con sesión iniciada; falta la primera corrida completa de punta a punta.
 
+
+> **ID fijo de esta extensión:** `pcinlgoplkepfiblgfndmgdkmdjephka` (lo fija el campo `key` del manifest; es el mismo en todas las PCs).
+> El cliente de OAuth en Google Cloud se da de alta una sola vez con este ID. Ver el README principal.
+
 ## Qué revisa por cada tema
 
 Instagram no tiene una búsqueda "más reciente" como X, así que cada tema se revisa en tres tipos de fuente:
