@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "EFINFO Menciones en X",
+  "version": "0.1.0",
+  "description": "Localiza menciones en X de los temas de cada cliente y las entrega en un Google Sheet diario con una hoja por cliente.",
+  "permissions": ["identity", "storage", "tabs", "scripting"],
+  "host_permissions": [
+    "https://x.com/*",
+    "https://sheets.googleapis.com/*",
+    "https://www.googleapis.com/*",
+    "https://api.openai.com/*",
+    "https://api.anthropic.com/*",
+    "https://generativelanguage.googleapis.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Menciones en X"
+  },
+  "options_page": "options.html",
+  "oauth2": {
+    "client_id": "293689296008-dabbt87m9kjqefcbogfdvr4n5oc5o6ep.apps.googleusercontent.com",
+    "scopes": [
+      "https://www.googleapis.com/auth/spreadsheets",
+      "https://www.googleapis.com/auth/drive.file"
+    ]
+  }
+}

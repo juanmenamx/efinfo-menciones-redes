@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Opciones · Menciones en X</title>
+  <link rel="stylesheet" href="estilos.css">
+  <style>
+    main { max-width: 680px; }
+    fieldset { border: 1px solid var(--borde); border-radius: 6px; margin: 16px 0; padding: 4px 14px 14px; }
+    legend { font-weight: 700; color: var(--azul); padding: 0 6px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 12px; }
+    td, th { border: 1px solid var(--borde); padding: 4px 6px; text-align: left; vertical-align: top; }
+    th { background: #f1f3f4; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Menciones en X · Opciones</h1>
+    <p>La configuración se guarda solo en este navegador.</p>
+  </header>
+  <main>
+    <fieldset>
+      <legend>Clientes y temas</legend>
+      <label for="sheet">Google Sheet maestro de temas (URL o ID)</label>
+      <input id="sheet" placeholder="https://docs.google.com/spreadsheets/d/...">
+      <small>Hoja "Temas" con columnas: Cliente · Tema · Palabras clave · Excluir · Contexto para la IA · Activo.
+        Palabras separadas por coma. Puede haber varios temas por cliente.</small>
+      <div class="fila" style="margin-top:8px">
+        <button id="probarTemas" class="sec">Probar lectura de temas</button>
+        <button id="plantilla" class="sec">Crear Sheet de temas nuevo</button>
+      </div>
+      <div id="msgTemas" class="msg"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Búsqueda y entrega</legend>
+      <label for="ventana">Periodo a revisar</label>
+      <select id="ventana">
+        <option value="hoy">Desde hoy a las 00:00</option>
+        <option value="24h">Últimas 24 horas</option>
+        <option value="7d">Últimos 7 días</option>
+        <option value="30d">Últimos 30 días</option>
+        <option value="rango">Rango de fechas…</option>
+      </select>
+      <div id="rango" class="fila" style="margin-top:8px; display:none">
+        <span>Del</span><input id="rangoDesde" type="date" style="width:auto">
+        <span>al</span><input id="rangoHasta" type="date" style="width:auto">
+      </div>
+      <small>Para 7 días, 30 días o rangos largos sube el máximo por tema (300–1000): si no, solo se leen las más recientes.</small>
+      <label for="idioma">Idioma de las publicaciones</label>
+      <select id="idioma">
+        <option value="es">Solo español</option>
+        <option value="en">Solo inglés</option>
+        <option value="pt">Solo portugués</option>
+        <option value="todos">Todos los idiomas</option>
+      </select>
+      <label for="max">Máximo de publicaciones a leer por tema</label>
+      <input id="max" type="number" min="10" max="1000" step="10">
+      <label for="carpeta">Carpeta de Drive para los Sheets diarios (opcional)</label>
+      <input id="carpeta" placeholder="https://drive.google.com/drive/folders/...">
+      <small>Se crea un Sheet por día ("Menciones X - AAAA-MM-DD") con una hoja por cliente, una de Resumen y una de
+        descartadas. Si se corre varias veces el mismo día, agrega solo las menciones nuevas.</small>
+    </fieldset>
+
+    <fieldset>
+      <legend>IA para filtrar falsos positivos</legend>
+      <label for="proveedor">Proveedor</label>
+      <select id="proveedor">
+        <option value="none">Sin IA (solo palabras clave)</option>
+        <option value="openai">OpenAI</option>
+        <option value="anthropic">Anthropic (Claude)</option>
+        <option value="gemini">Google Gemini</option>
+      </select>
+      <label for="modelo">Modelo</label>
+      <input id="modelo">
+      <small>Déjalo vacío para usar el sugerido. Conviene un modelo rápido y económico.</small>
+      <label for="clave">Clave de API</label>
+      <input id="clave" type="password" autocomplete="off">
+      <div class="fila" style="margin-top:8px">
+        <button id="probarIA" class="sec">Probar IA</button>
+      </div>
+      <div id="msgIA" class="msg"></div>
+    </fieldset>
+
+    <div class="fila">
+      <button id="guardar">Guardar</button>
+      <span id="msgGuardar" class="ok"></span>
+    </div>
+  </main>
+  <script src="options.js" type="module"></script>
+</body>
+</html>

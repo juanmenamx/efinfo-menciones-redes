@@ -1,0 +1,210 @@
+// Acceso a Google Sheets / Drive con la cuenta de Google del navegador
+// (chrome.identity). Requiere el client_id de OAuth en manifest.json.
+
+import { normalizar, separarLista, nombreHoja } from './text.js';
+
+const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
+const DRIVE = 'https://www.googleapis.com/drive/v3/files';
+
+async function obtenerToken(interactivo = true) {
+  const r = await chrome.identity.getAuthToken({ interactive: interactivo });
+  return typeof r === 'string' ? r : r.token;
+}
+
+async function gfetch(url, opciones = {}, reintento = true) {
+  const token = await obtenerToken(true);
+  const res = await fetch(url, {
+    ...opciones,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      ...(opciones.headers || {})
+    }
+  });
+  if (res.status === 401 && reintento) {
+    await chrome.identity.removeCachedAuthToken({ token });
+    return gfetch(url, opciones, false);
+  }
+  if (!res.ok) {
+    const cuerpo = await res.text();
+    const err = new Error(`Google respondió ${res.status}: ${cuerpo.slice(0, 300)}`);
+    err.status = res.status;
+    throw err;
+  }
+  return res.status === 204 ? null : res.json();
+}
+
+export const rango = (hoja, celdas) => `'${hoja.replace(/'/g, "''")}'!${celdas}`;
+
+export async function titulosDeHojas(id) {
+  const r = await gfetch(`${SHEETS}/${id}?fields=properties.title,sheets.properties.title`);
+  return { titulo: r.properties.title, hojas: r.sheets.map(s => s.properties.title) };
+}
+
+// ---------- Sheet maestro de temas ----------
+
+export const ENCABEZADOS_TEMAS = ['Cliente', 'Tema', 'Palabras clave', 'Excluir', 'Contexto para la IA', 'Activo'];
+
+export async function leerTemas(id) {
+  const { hojas } = await titulosDeHojas(id);
+  const hoja = hojas.find(h => normalizar(h) === 'temas') || hojas[0];
+  const r = await gfetch(`${SHEETS}/${id}/values/${encodeURIComponent(rango(hoja, 'A1:Z5000'))}`);
+  const filas = r.values || [];
+  if (filas.length < 2) return [];
+
+  const enc = filas[0].map(normalizar);
+  const col = nombre => enc.findIndex(e => e.startsWith(nombre));
+  const iCliente = col('cliente');
+  const iTema = col('tema');
+  const iPalabras = col('palabras');
+  const iExcluir = col('excluir');
+  const iContexto = col('contexto');
+  const iActivo = col('activo');
+  if (iCliente < 0 || iPalabras < 0) {
+    throw new Error(`La hoja "${hoja}" debe tener columnas "Cliente" y "Palabras clave".`);
+  }
+
+  const celda = (fila, i) => (i >= 0 ? (fila[i] || '').toString().trim() : '');
+  const temas = [];
+  filas.slice(1).forEach((fila, n) => {
+    const cliente = celda(fila, iCliente);
+    const palabras = separarLista(celda(fila, iPalabras));
+    if (!cliente || !palabras.length) return;
+    const activo = normalizar(celda(fila, iActivo));
+    if (['no', 'n', 'false', '0', 'inactivo'].includes(activo)) return;
+    temas.push({
+      fila: n + 2,
+      cliente,
+      tema: celda(fila, iTema) || palabras[0],
+      palabras,
+      excluir: separarLista(celda(fila, iExcluir)),
+      contexto: celda(fila, iContexto)
+    });
+  });
+  return temas;
+}
+
+export async function crearPlantillaTemas() {
+  const nuevo = await gfetch(SHEETS, {
+    method: 'POST',
+    body: JSON.stringify({
+      properties: { title: 'EFINFO - Temas de clientes para menciones en redes', locale: 'es_MX' },
+      sheets: [{ properties: { title: 'Temas', gridProperties: { frozenRowCount: 1 } } }]
+    })
+  });
+  const valores = [
+    ENCABEZADOS_TEMAS,
+    ['CHANGAN', 'Lanzamientos Changan', 'Changan, Deepal, Avatr', 'Chang An Road',
+      'Lanzamientos, presentaciones y preventas de nuevos modelos de la marca de autos Changan en México', 'sí'],
+    ['CLIENTE EJEMPLO', 'Marca principal', 'Marca X, @marcax, #MarcaX', '', 'Menciones de la marca X (empresa de ...)', 'no']
+  ];
+  await escribir(nuevo.spreadsheetId, rango('Temas', 'A1'), valores);
+  await formatoEncabezado(nuevo.spreadsheetId, nuevo.sheets[0].properties.sheetId);
+  return { id: nuevo.spreadsheetId, url: nuevo.spreadsheetUrl };
+}
+
+// ---------- Sheet diario de resultados ----------
+
+export const COLUMNAS = [
+  'Fecha publicación', 'Tema', 'Cuenta', 'Nombre', 'Texto', 'Liga', 'Palabras encontradas',
+  'Respuestas', 'Reposts', 'Me gusta', 'Vistas', 'Revisión IA', 'Motivo IA', 'Capturada'
+];
+export const COL_LIGA = 'F';
+export const HOJA_DESCARTADAS = 'Descartadas por IA';
+export const COLUMNAS_DESCARTADAS = ['Cliente', ...COLUMNAS];
+export const COL_LIGA_DESCARTADAS = 'G';
+export const HOJA_RESUMEN = 'Resumen';
+export const COLUMNAS_RESUMEN = [
+  'Corrida', 'Cliente', 'Tema', 'Encontradas', 'Relevantes', 'Descartadas', 'Nuevas en el Sheet', 'Observaciones'
+];
+
+// Un Sheet por red y por día. Si ya existe el de hoy, se reutiliza.
+export async function sheetDelDia(red, fecha, carpetaId, avisar = () => {}, etiqueta = '') {
+  const clave = `diario_${red}_${fecha}${etiqueta ? `_${etiqueta}` : ''}`;
+  const guardado = (await chrome.storage.local.get(clave))[clave];
+  if (guardado) {
+    try {
+      const { hojas } = await titulosDeHojas(guardado.id);
+      return { ...guardado, hojas: new Set(hojas) };
+    } catch (e) {
+      if (e.status !== 404 && e.status !== 403) throw e;
+    }
+  }
+  const nuevo = await gfetch(SHEETS, {
+    method: 'POST',
+    body: JSON.stringify({
+      properties: { title: `Menciones ${red} - ${fecha}${etiqueta ? ` (${etiqueta})` : ''}`, locale: 'es_MX' },
+      sheets: [{ properties: { title: HOJA_RESUMEN, gridProperties: { frozenRowCount: 1 } } }]
+    })
+  });
+  const info = { id: nuevo.spreadsheetId, url: nuevo.spreadsheetUrl };
+  await escribir(info.id, rango(HOJA_RESUMEN, 'A1'), [COLUMNAS_RESUMEN]);
+  await formatoEncabezado(info.id, nuevo.sheets[0].properties.sheetId);
+  if (carpetaId) {
+    try {
+      await gfetch(`${DRIVE}/${info.id}?addParents=${carpetaId}&removeParents=root&supportsAllDrives=true`, {
+        method: 'PATCH',
+        body: '{}'
+      });
+    } catch (e) {
+      avisar(`No se pudo mover el Sheet a la carpeta de Drive (${e.message.slice(0, 120)}). Quedó en "Mi unidad".`);
+    }
+  }
+  await chrome.storage.local.set({ [clave]: info });
+  return { ...info, hojas: new Set([HOJA_RESUMEN]) };
+}
+
+export async function asegurarHoja(diario, titulo, encabezados) {
+  if (diario.hojas.has(titulo)) return;
+  const r = await gfetch(`${SHEETS}/${diario.id}:batchUpdate`, {
+    method: 'POST',
+    body: JSON.stringify({
+      requests: [{ addSheet: { properties: { title: titulo, gridProperties: { frozenRowCount: 1 } } } }]
+    })
+  });
+  const sheetId = r.replies[0].addSheet.properties.sheetId;
+  await escribir(diario.id, rango(titulo, 'A1'), [encabezados]);
+  await formatoEncabezado(diario.id, sheetId);
+  diario.hojas.add(titulo);
+}
+
+export async function leerColumna(id, hoja, letra) {
+  const r = await gfetch(`${SHEETS}/${id}/values/${encodeURIComponent(rango(hoja, `${letra}:${letra}`))}`);
+  return new Set((r.values || []).map(f => f[0]).filter(Boolean));
+}
+
+export async function agregarFilas(id, hoja, filas) {
+  if (!filas.length) return;
+  const url = `${SHEETS}/${id}/values/${encodeURIComponent(rango(hoja, 'A1'))}:append` +
+    '?valueInputOption=RAW&insertDataOption=INSERT_ROWS';
+  await gfetch(url, { method: 'POST', body: JSON.stringify({ values: filas }) });
+}
+
+async function escribir(id, celdas, valores) {
+  await gfetch(`${SHEETS}/${id}/values/${encodeURIComponent(celdas)}?valueInputOption=RAW`, {
+    method: 'PUT',
+    body: JSON.stringify({ values: valores })
+  });
+}
+
+async function formatoEncabezado(id, sheetId) {
+  await gfetch(`${SHEETS}/${id}:batchUpdate`, {
+    method: 'POST',
+    body: JSON.stringify({
+      requests: [{
+        repeatCell: {
+          range: { sheetId, startRowIndex: 0, endRowIndex: 1 },
+          cell: {
+            userEnteredFormat: {
+              textFormat: { bold: true, foregroundColor: { red: 1, green: 1, blue: 1 } },
+              backgroundColor: { red: 0.11, green: 0.27, blue: 0.53 }
+            }
+          },
+          fields: 'userEnteredFormat(textFormat,backgroundColor)'
+        }
+      }]
+    })
+  });
+}
+
+export { nombreHoja };

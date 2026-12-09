@@ -1,0 +1,12 @@
+# Paquetes y llaves de Chrome
+*.zip
+*.crx
+*.pem
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+# Editores
+.vscode/
+.idea/
+node_modules/
