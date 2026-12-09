@@ -168,6 +168,59 @@ export async function sheetDelDia(red, fecha, carpetaId, avisar = () => {}, etiq
 }
 
 export async function asegurarHoja(diario, titulo, encabezados) {
+  await asegurarHojaBase(diario, titulo, encabezados);
+  // En las hojas de cliente, la fila se pinta de verde si ya está en el sistema EFINFO.
+  if (encabezados === COLUMNAS) {
+    if (!diario.colorListo) diario.colorListo = new Set();
+    if (!diario.colorListo.has(titulo)) {
+      await asegurarColorSistema(diario.id, titulo, encabezados);
+      diario.colorListo.add(titulo);
+    }
+  }
+}
+
+const letraColumna = i => {
+  let s = '';
+  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+};
+
+// Formato condicional: fila verde cuando "En el sistema" es Sí o Probable; las demás quedan en blanco.
+// Se agrega una sola vez por hoja (si ya existe la regla, no se repite).
+async function asegurarColorSistema(id, titulo, encabezados) {
+  const col = encabezados.indexOf('En el sistema');
+  if (col < 0) return;
+  const meta = await gfetch(`${SHEETS}/${id}?fields=` + encodeURIComponent(
+    'sheets(properties(sheetId,title),conditionalFormats(booleanRule(condition(values))))'));
+  const hoja = (meta.sheets || []).find(s => s.properties.title === titulo);
+  if (!hoja) return;
+  const yaTiene = (hoja.conditionalFormats || []).some(r =>
+    JSON.stringify(r).includes('Probable'));
+  if (yaTiene) return;
+  const letra = letraColumna(col);
+  await gfetch(`${SHEETS}/${id}:batchUpdate`, {
+    method: 'POST',
+    body: JSON.stringify({
+      requests: [{
+        addConditionalFormatRule: {
+          index: 0,
+          rule: {
+            ranges: [{ sheetId: hoja.properties.sheetId, startRowIndex: 1, startColumnIndex: 0, endColumnIndex: encabezados.length }],
+            booleanRule: {
+              condition: {
+                type: 'CUSTOM_FORMULA',
+                values: [{ userEnteredValue: `=OR($${letra}2="Sí",$${letra}2="Probable")` }]
+              },
+              format: { backgroundColor: { red: 0.788, green: 0.918, blue: 0.773 } }
+            }
+          }
+        }
+      }]
+    })
+  });
+}
+
+async function asegurarHojaBase(diario, titulo, encabezados) {
   if (diario.hojas.has(titulo)) {
     // Hojas creadas con una versión anterior: poner al día el encabezado (las columnas nuevas van al final).
     if (!diario.encabezadoAlDia) diario.encabezadoAlDia = new Set();

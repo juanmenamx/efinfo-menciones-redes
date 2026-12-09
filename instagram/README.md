@@ -79,6 +79,9 @@ Al terminar cada tema, las menciones relevantes nuevas se revisan contra las not
 | **No confirmado** | Enlace corto o liga sin id: el sistema no puede confirmarlo sin abrir la publicación. |
 | **Sin revisar** / **Error** | El sistema no alcanzó a revisarla o falló; volver a correr. |
 
+En la hoja de cada cliente, la fila completa se pinta de **verde** cuando *En el sistema* es Sí o Probable
+(formato condicional: si cambias el valor a mano, el color cambia solo); las demás quedan en blanco.
+
 *Detalle en el sistema* trae los ids de nota y el medio, cuántas hay en caché, si la nota ya tiene el tema del
 cliente y si está sin multimedia. La hoja Resumen suma cuántas ya estaban en el sistema por tema.
 
