@@ -82,6 +82,17 @@
       <div id="msgIA" class="msg"></div>
     </fieldset>
 
+    <fieldset>
+      <legend>Revisión en el sistema EFINFO</legend>
+      <label for="efinfoKey">Clave del sistema (x-api-key)</label>
+      <input id="efinfoKey" type="password" autocomplete="off">
+      <small>Al terminar cada tema, las menciones relevantes se revisan contra las notas y la caché del sistema
+        (checkDuplicates) y el Sheet marca en "En el sistema": Sí, Probable, No, No confirmado o Sin revisar.
+        Si el Sheet de temas tiene la columna "IDs de tema EFINFO", también indica si la nota ya tiene ese tema.</small>
+      <label for="efinfoUrl">Dirección del servicio</label>
+      <input id="efinfoUrl">
+    </fieldset>
+
     <div class="fila">
       <button id="guardar">Guardar</button>
       <span id="msgGuardar" class="ok"></span>

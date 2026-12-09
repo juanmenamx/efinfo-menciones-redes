@@ -10,6 +10,7 @@ import {
   HOJA_RESUMEN
 } from './lib/google.js';
 import { filtrarRelevancia, probarIA } from './lib/ai.js';
+import { revisarEnSistema } from './lib/efinfo.js';
 import { recolectarCodigosIG, leerPublicacionesIG } from './lib/ig-scraper.js';
 
 const RED = 'Instagram';
@@ -260,6 +261,14 @@ async function correr() {
         const v = veredictos.get(p.id) || { relevante: null, motivo: '' };
         (v.relevante === false ? descartadas : relevantes).push(fila(p, v));
       }
+      // Revisar en el sistema EFINFO cuáles ya están como nota o en caché
+      const enSistema = await revisarEnSistema(cfg, relevantes.map(f => f[4]), tema.temasEfinfo, m => bitacora(m, 'aviso'));
+      let yaEnSistema = 0;
+      for (const f of relevantes) {
+        const r = enSistema.get(f[4]) || { estado: 'Sin revisar', detalle: '' };
+        if (r.estado === 'Sí' || r.estado === 'Probable') yaEnSistema++;
+        f.push(r.estado, r.detalle);
+      }
       await agregarFilas(diario.id, hojaCliente, relevantes);
       totalNuevas += relevantes.length;
       if (descartadas.length) {
@@ -270,9 +279,10 @@ async function correr() {
       }
       await agregarFilas(diario.id, HOJA_RESUMEN, [[
         corrida, tema.cliente, tema.tema, encontrados.size, relevantes.length, descartadas.length,
-        relevantes.length, notas.join('; ')
+        relevantes.length, notas.join('; '), yaEnSistema
       ]]);
-      await bitacora(`  ${relevantes.length} relevantes nuevas, ${descartadas.length} descartadas.`);
+      await bitacora(`  ${relevantes.length} relevantes nuevas (${yaEnSistema} ya en el sistema, ` +
+        `${relevantes.length - yaEnSistema} por revisar), ${descartadas.length} descartadas.`);
       await estado({ avance: { hechos: i + 1, total: temas.length } });
       if (i < temas.length - 1) await dormir(5000 + Math.random() * 5000);
     }

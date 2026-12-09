@@ -6,6 +6,7 @@ import {
   HOJA_RESUMEN
 } from './lib/google.js';
 import { filtrarRelevancia, probarIA } from './lib/ai.js';
+import { revisarEnSistema } from './lib/efinfo.js';
 import { extraerTramoX } from './lib/x-scraper.js';
 
 const RED = 'X';
@@ -197,6 +198,14 @@ async function correr() {
       await asegurarHoja(diario, hojaCliente, COLUMNAS);
       const yaEnHoja = await leerColumna(diario.id, hojaCliente, COL_LIGA);
       const nuevas = relevantes.filter(f => !yaEnHoja.has(f[5]));
+      // Revisar en el sistema EFINFO cuáles ya están como nota o en caché
+      const enSistema = await revisarEnSistema(cfg, nuevas.map(f => f[5]), tema.temasEfinfo, m => bitacora(m, 'aviso'));
+      let yaEnSistema = 0;
+      for (const f of nuevas) {
+        const r = enSistema.get(f[5]) || { estado: 'Sin revisar', detalle: '' };
+        if (r.estado === 'Sí' || r.estado === 'Probable') yaEnSistema++;
+        f.push(r.estado, r.detalle);
+      }
       await agregarFilas(diario.id, hojaCliente, nuevas);
       totalNuevas += nuevas.length;
 
@@ -209,9 +218,10 @@ async function correr() {
 
       await agregarFilas(diario.id, HOJA_RESUMEN, [[
         corrida, tema.cliente, tema.tema, publicaciones.length, relevantes.length, descartadas.length,
-        nuevas.length, motivo
+        nuevas.length, motivo, yaEnSistema
       ]]);
-      await bitacora(`  ${relevantes.length} relevantes, ${descartadas.length} descartadas, ${nuevas.length} nuevas en el Sheet.`);
+      await bitacora(`  ${relevantes.length} relevantes, ${descartadas.length} descartadas, ${nuevas.length} nuevas en el Sheet ` +
+        `(${yaEnSistema} ya en el sistema, ${nuevas.length - yaEnSistema} por revisar).`);
       await estado({ avance: { hechos: i + 1, total: temas.length } });
 
       if (motivo.startsWith('X limitó')) {

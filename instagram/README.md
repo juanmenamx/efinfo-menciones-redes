@@ -66,6 +66,27 @@ necesita su propio ID de cliente de OAuth.
 2. Ícono → **Buscar menciones**. Se abre una ventana aparte: déjala **visible**, porque Instagram no carga
    más publicaciones en una ventana oculta.
 
+## Revisión en el sistema EFINFO
+
+Al terminar cada tema, las menciones relevantes nuevas se revisan contra las notas y la caché del sistema
+(`POST /rs/Notas/checkDuplicates`). El Sheet agrega dos columnas al final:
+
+| En el sistema | Qué significa |
+|---|---|
+| **Sí** | Ya está guardada con la misma liga. |
+| **Probable** | La misma publicación está guardada con otra forma de liga (por ejemplo twitter.com en vez de x.com). |
+| **No** | No hay nota ni caché: candidata a subir. |
+| **No confirmado** | Enlace corto o liga sin id: el sistema no puede confirmarlo sin abrir la publicación. |
+| **Sin revisar** / **Error** | El sistema no alcanzó a revisarla o falló; volver a correr. |
+
+*Detalle en el sistema* trae los ids de nota y el medio, cuántas hay en caché, si la nota ya tiene el tema del
+cliente y si está sin multimedia. La hoja Resumen suma cuántas ya estaban en el sistema por tema.
+
+- La clave del sistema (x-api-key) se pega en **Opciones → Revisión en el sistema EFINFO**; se guarda solo en ese
+  navegador y **no** va en el código.
+- Columna opcional del Sheet maestro **IDs de tema EFINFO** (números separados por coma): con ella la revisión
+  también dice si la nota existente ya tiene ese tema ("mismo tema").
+
 ## Riesgo de bloqueo
 
 Meta es más estricto que X con la automatización. Todo lo del README de X aplica con más razón:

@@ -44,7 +44,8 @@ export async function titulosDeHojas(id) {
 // ---------- Sheet maestro de temas ----------
 
 export const ENCABEZADOS_TEMAS = [
-  'Cliente', 'Tema', 'Palabras clave', 'Excluir', 'Contexto para la IA', 'Activo', 'Hashtags', 'Cuentas a vigilar'
+  'Cliente', 'Tema', 'Palabras clave', 'Excluir', 'Contexto para la IA', 'Activo', 'Hashtags', 'Cuentas a vigilar',
+  'IDs de tema EFINFO'
 ];
 
 export async function leerTemas(id) {
@@ -64,6 +65,7 @@ export async function leerTemas(id) {
   const iActivo = col('activo');
   const iHashtags = col('hashtags');
   const iCuentas = col('cuentas');
+  const iTemasEfinfo = enc.findIndex(e => e.includes('id') && e.includes('tema'));
   if (iCliente < 0 || iPalabras < 0) {
     throw new Error(`La hoja "${hoja}" debe tener columnas "Cliente" y "Palabras clave".`);
   }
@@ -84,7 +86,8 @@ export async function leerTemas(id) {
       excluir: separarLista(celda(fila, iExcluir)),
       contexto: celda(fila, iContexto),
       hashtags: separarLista(celda(fila, iHashtags)).map(h => h.replace(/^#/, '')),
-      cuentas: separarLista(celda(fila, iCuentas)).map(c => c.replace(/^@/, ''))
+      cuentas: separarLista(celda(fila, iCuentas)).map(c => c.replace(/^@/, '')),
+      temasEfinfo: separarLista(celda(fila, iTemasEfinfo)).map(Number).filter(n => Number.isInteger(n) && n > 0)
     });
   });
   return temas;
@@ -114,7 +117,8 @@ export async function crearPlantillaTemas() {
 
 export const COLUMNAS = [
   'Fecha publicación', 'Tema', 'Cuenta', 'Nombre', 'Texto', 'Liga', 'Palabras encontradas',
-  'Respuestas', 'Reposts', 'Me gusta', 'Vistas', 'Revisión IA', 'Motivo IA', 'Capturada'
+  'Respuestas', 'Reposts', 'Me gusta', 'Vistas', 'Revisión IA', 'Motivo IA', 'Capturada',
+  'En el sistema', 'Detalle en el sistema'
 ];
 export const COL_LIGA = 'F';
 export const HOJA_DESCARTADAS = 'Descartadas por IA';
@@ -122,7 +126,8 @@ export const COLUMNAS_DESCARTADAS = ['Cliente', ...COLUMNAS];
 export const COL_LIGA_DESCARTADAS = 'G';
 export const HOJA_RESUMEN = 'Resumen';
 export const COLUMNAS_RESUMEN = [
-  'Corrida', 'Cliente', 'Tema', 'Encontradas', 'Relevantes', 'Descartadas', 'Nuevas en el Sheet', 'Observaciones'
+  'Corrida', 'Cliente', 'Tema', 'Encontradas', 'Relevantes', 'Descartadas', 'Nuevas en el Sheet', 'Observaciones',
+  'Ya en el sistema'
 ];
 
 // Un Sheet por red y por día. Si ya existe el de hoy, se reutiliza.
@@ -132,6 +137,7 @@ export async function sheetDelDia(red, fecha, carpetaId, avisar = () => {}, etiq
   if (guardado) {
     try {
       const { hojas } = await titulosDeHojas(guardado.id);
+      await escribir(guardado.id, rango(HOJA_RESUMEN, 'A1'), [COLUMNAS_RESUMEN]);
       return { ...guardado, hojas: new Set(hojas) };
     } catch (e) {
       if (e.status !== 404 && e.status !== 403) throw e;
@@ -162,7 +168,15 @@ export async function sheetDelDia(red, fecha, carpetaId, avisar = () => {}, etiq
 }
 
 export async function asegurarHoja(diario, titulo, encabezados) {
-  if (diario.hojas.has(titulo)) return;
+  if (diario.hojas.has(titulo)) {
+    // Hojas creadas con una versión anterior: poner al día el encabezado (las columnas nuevas van al final).
+    if (!diario.encabezadoAlDia) diario.encabezadoAlDia = new Set();
+    if (!diario.encabezadoAlDia.has(titulo)) {
+      await escribir(diario.id, rango(titulo, 'A1'), [encabezados]);
+      diario.encabezadoAlDia.add(titulo);
+    }
+    return;
+  }
   const r = await gfetch(`${SHEETS}/${diario.id}:batchUpdate`, {
     method: 'POST',
     body: JSON.stringify({

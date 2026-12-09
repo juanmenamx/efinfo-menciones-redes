@@ -21,6 +21,8 @@ async function cargar() {
   $('proveedor').value = c.aiProvider;
   $('modelo').value = c.aiModel;
   $('clave').value = c.aiKey;
+  $('efinfoKey').value = c.efinfoApiKey;
+  $('efinfoUrl').value = c.efinfoApiUrl;
   placeholderModelo();
 }
 
@@ -35,7 +37,9 @@ async function guardar() {
     maxPorTema: Math.max(10, Math.min(1000, parseInt($('max').value, 10) || 100)),
     aiProvider: $('proveedor').value,
     aiModel: $('modelo').value.trim(),
-    aiKey: $('clave').value.trim()
+    aiKey: $('clave').value.trim(),
+    efinfoApiKey: $('efinfoKey').value.trim(),
+    efinfoApiUrl: $('efinfoUrl').value.trim() || 'https://pmedia.efinf.com/apisc/rs/Notas/checkDuplicates'
   });
   $('msgGuardar').textContent = 'Guardado ✓';
   setTimeout(() => { $('msgGuardar').textContent = ''; }, 2500);

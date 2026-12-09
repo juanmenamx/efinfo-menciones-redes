@@ -10,7 +10,9 @@ export const DEFAULTS = {
   ventana: 'hoy',         // hoy | 24h | 7d | 30d | rango
   rangoDesde: '',         // AAAA-MM-DD (solo con ventana = rango)
   rangoHasta: '',
-  idioma: 'es'            // es | en | pt | todos
+  idioma: 'es',           // es | en | pt | todos
+  efinfoApiKey: '',       // x-api-key del sistema EFINFO (checkDuplicates)
+  efinfoApiUrl: 'https://pmedia.efinf.com/apisc/rs/Notas/checkDuplicates'
 };
 
 export const MODELOS_SUGERIDOS = {
