@@ -62,7 +62,9 @@ export async function revisarPerfilesSheet({ cfg, red, sheetId, visitar, pausaMs
     const iTexto = enc.indexOf('Texto');
     valores.slice(1).forEach((f, k) => {
       const estado = (f[iSistema] || '').trim();
-      const yaRevisada = (f[cols['¿México?']] || '').trim();
+      // Las que fallaron antes ("No se pudo leer el perfil") se vuelven a intentar.
+      const fallo = /^No se pudo leer el perfil/.test((f[cols['Motivo país']] || '').trim());
+      const yaRevisada = !fallo && (f[cols['¿México?']] || '').trim();
       const cuenta = (f[iCuenta] || '').trim().replace(/^@/, '');
       if (REVISAR_SI.has(estado) && !yaRevisada && cuenta) {
         trabajo.push({ hoja, fila: k + 2, cuenta, texto: iTexto >= 0 ? (f[iTexto] || '') : '', cols });
@@ -76,6 +78,7 @@ export async function revisarPerfilesSheet({ cfg, red, sheetId, visitar, pausaMs
   // 2) Visitar cada perfil (caché de 30 días)
   const perfiles = new Map();
   let visitados = 0;
+  let fallosSeguidos = 0;
   for (let i = 0; i < cuentas.length && !cancelado(); i++) {
     const c = cuentas[i];
     let p = await leerCache(red, c);
@@ -85,8 +88,14 @@ export async function revisarPerfilesSheet({ cfg, red, sheetId, visitar, pausaMs
       } catch (e) {
         p = { error: e.message };
       }
-      if (p && p.detener) { await bitacora(p.error, 'error'); break; }
-      if (p && !p.error) await guardarCache(red, c, p);
+      if (p && p.detener) { await bitacora(`Se detuvo: ${p.error}. Vuelve a intentar más tarde.`, 'error'); break; }
+      if (p && !p.error) { await guardarCache(red, c, p); fallosSeguidos = 0; }
+      else if (++fallosSeguidos >= 5) {
+        perfiles.set(c, p || { error: 'sin datos' });
+        await bitacora(`Se detuvo: 5 perfiles seguidos no se pudieron leer (último: ${(p && p.error) || 'sin datos'}). ` +
+          `${red} probablemente está limitando la cuenta; vuelve a intentar en unas horas.`, 'error');
+        break;
+      }
       visitados++;
       await dormir(pausaMs + Math.random() * pausaMs);
     }
@@ -131,7 +140,10 @@ export async function revisarPerfilesSheet({ cfg, red, sheetId, visitar, pausaMs
     const mas1000 = seg === '' ? '' : (seg > UMBRAL ? 'Sí' : 'No');
     const candidata = v.mexico === 'Sí' && mas1000 === 'Sí' ? 'Sí' : 'No';
     if (candidata === 'Sí') candidatas++;
-    const valores = [seg, mas1000, p.ubicacion || p.basadaEn || '', v.mexico, v.motivo, candidata];
+    // Si no se pudo leer, ¿México? queda vacío para que la siguiente revisión lo intente otra vez.
+    const valores = p.error
+      ? ['', '', '', '', v.motivo, '']
+      : [seg, mas1000, p.ubicacion || p.basadaEn || '', v.mexico, v.motivo, candidata];
     COLUMNAS_PERFIL.forEach((c, k) => {
       escrituras.push({ range: `'${t.hoja.replace(/'/g, "''")}'!${letraColumna(t.cols[c])}${t.fila}`, values: [[valores[k]]] });
     });
