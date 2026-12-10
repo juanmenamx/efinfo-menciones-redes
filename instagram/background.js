@@ -16,7 +16,10 @@ import { revisarEnSistema } from './lib/efinfo.js';
 import { recolectarCodigosIG, leerPublicacionesIG } from './lib/ig-scraper.js';
 
 const RED = 'Instagram';
-const LOTE_LECTURA = 6; // publicaciones que se leen por llamada (~15 s)
+const LOTE_LECTURA = 5;        // publicaciones que se leen por llamada (~20 s)
+const PAUSA_LECTURA = 2500;    // pausa base entre publicaciones (ms), con variación al azar
+const BLOQUE_GUARDADO = 50;    // se filtra y guarda en el Sheet cada tantas publicaciones leídas
+const ESPERAS_LIMITE = [3, 10, 20]; // minutos de espera ante límites seguidos; después se detiene
 let corriendo = false;
 let cancelar = false;
 
@@ -176,6 +179,8 @@ async function correr() {
 
     const corrida = horaLocal(ahora);
     let totalNuevas = 0;
+    let limites = 0;      // avisos de límite seguidos
+    let limitado = false; // Instagram siguió limitando tras todas las esperas
 
     for (let i = 0; i < temas.length && !cancelar; i++) {
       const tema = temas[i];
@@ -208,52 +213,13 @@ async function correr() {
         await dormir(3000 + Math.random() * 3000);
       }
 
-      // 2) Leer cada publicación nueva para el Sheet (con pausas)
+      // 2) Leer, filtrar y guardar por bloques: lo leído queda en el Sheet aunque Instagram limite después.
       const hojaCliente = nombreHoja(tema.cliente);
       await asegurarHoja(diario, hojaCliente, COLUMNAS);
       const yaEnHoja = await leerColumna(diario.id, hojaCliente, COL_LIGA);
       const pendientes = [...encontrados.values()].filter(e => !yaEnHoja.has(urlPublicacionIG(e.codigo)));
-      const leidas = [];
-      for (let k = 0; k < pendientes.length && !cancelar; k += LOTE_LECTURA) {
-        const r = await ejecutar(tabId, leerPublicacionesIG, {
-          items: pendientes.slice(k, k + LOTE_LECTURA).map(({ codigo, tipo }) => ({ codigo, tipo })),
-          pausaMs: 1500
-        });
-        if (!r) break;
-        leidas.push(...r.publicaciones);
-        if (r.estado === 'login') throw new ErrorSesion('Instagram cerró la sesión o pidió verificación. Revisa instagram.com y vuelve a correr.');
-        if (r.estado === 'limite') {
-          await bitacora('  Instagram pidió esperar; pausa de 3 minutos…', 'aviso');
-          notas.push('Instagram limitó la lectura');
-          await dormir(180000);
-        }
-      }
-
-      // 3) Filtros locales: idioma y palabras excluidas
       const porCodigo = new Map(pendientes.map(e => [e.codigo, e]));
       const excluir = tema.excluir.map(normalizar);
-      let otroIdioma = 0;
-      let excluidas = 0;
-      const publicaciones = [];
-      for (const p of leidas) {
-        if (!p.ok) continue;
-        if (!pareceIdioma(p.texto, cfg.idioma)) { otroIdioma++; continue; }
-        const t = normalizar(p.texto);
-        if (excluir.some(x => x && t.includes(x))) { excluidas++; continue; }
-        const e = porCodigo.get(p.codigo);
-        publicaciones.push({
-          ...p,
-          id: urlPublicacionIG(p.codigo),
-          liga: urlPublicacionIG(p.codigo),
-          ts: e.ts || Date.now(),
-          encontradaEn: [...e.fuentes].join(', ')
-        });
-      }
-      await bitacora(`  ${encontrados.size} publicaciones del periodo, ${leidas.length} leídas, ` +
-        `${otroIdioma} en otro idioma, ${excluidas} con palabras excluidas.`);
-
-      // 4) IA y escritura
-      const veredictos = await filtrarRelevancia(cfg, tema, publicaciones, m => bitacora(m, 'aviso'));
       const capturada = horaLocal();
       const fila = (p, v) => [
         horaLocal(new Date(p.ts)), tema.tema, p.cuenta, p.texto, p.liga,
@@ -262,34 +228,101 @@ async function correr() {
         p.meGusta, p.comentarios,
         v.relevante === true ? 'Relevante' : v.relevante === false ? 'Descartada' : 'Sin revisar', v.motivo, capturada
       ];
-      const relevantes = [];
-      const descartadas = [];
-      for (const p of publicaciones) {
-        const v = veredictos.get(p.id) || { relevante: null, motivo: '' };
-        (v.relevante === false ? descartadas : relevantes).push(fila(p, v));
+      const t = { leidas: 0, otroIdioma: 0, excluidas: 0, relevantes: 0, descartadas: 0, yaEnSistema: 0 };
+      if (pendientes.length) {
+        await bitacora(`  ${pendientes.length} publicaciones por leer (se guardan cada ${BLOQUE_GUARDADO}).`);
       }
-      // Revisar en el sistema EFINFO cuáles ya están como nota o en caché
-      const enSistema = await revisarEnSistema(cfg, relevantes.map(f => f[4]), tema.temasEfinfo, m => bitacora(m, 'aviso'));
-      let yaEnSistema = 0;
-      for (const f of relevantes) {
-        const r = enSistema.get(f[4]) || { estado: 'Sin revisar', detalle: '' };
-        if (r.estado === 'Sí' || r.estado === 'Probable') yaEnSistema++;
-        f.push(r.estado, r.detalle);
+      let k = 0;
+      while (k < pendientes.length && !cancelar && !limitado) {
+        // 2a) Leer un bloque; si Instagram limita, se reintenta el mismo tramo con pausas crecientes
+        const leidas = [];
+        let sinRespuesta = false;
+        const finBloque = Math.min(k + BLOQUE_GUARDADO, pendientes.length);
+        while (k < finBloque && !cancelar) {
+          const r = await ejecutar(tabId, leerPublicacionesIG, {
+            items: pendientes.slice(k, Math.min(k + LOTE_LECTURA, finBloque)).map(({ codigo, tipo }) => ({ codigo, tipo })),
+            pausaMs: PAUSA_LECTURA
+          });
+          if (!r) { sinRespuesta = true; break; }
+          leidas.push(...r.publicaciones);
+          k += r.publicaciones.length;
+          if (r.estado === 'login') throw new ErrorSesion('Instagram cerró la sesión o pidió verificación. Revisa instagram.com y vuelve a correr.');
+          if (r.estado === 'limite') {
+            if (limites >= ESPERAS_LIMITE.length) { limitado = true; break; }
+            const min = ESPERAS_LIMITE[limites++];
+            await bitacora(`  Instagram pidió esperar; pausa de ${min} minutos (${k} de ${pendientes.length} leídas)…`, 'aviso');
+            await dormir(min * 60000);
+          } else {
+            limites = 0;
+          }
+        }
+        if (!leidas.length) {
+          if (sinRespuesta) { await bitacora('  La página de Instagram no respondió; se pasa al siguiente tema.', 'error'); break; }
+          continue;
+        }
+
+        // 2b) Filtros locales: idioma y palabras excluidas
+        t.leidas += leidas.length;
+        const publicaciones = [];
+        for (const p of leidas) {
+          if (!p.ok) continue;
+          if (!pareceIdioma(p.texto, cfg.idioma)) { t.otroIdioma++; continue; }
+          const tx = normalizar(p.texto);
+          if (excluir.some(x => x && tx.includes(x))) { t.excluidas++; continue; }
+          const e = porCodigo.get(p.codigo);
+          publicaciones.push({
+            ...p,
+            id: urlPublicacionIG(p.codigo),
+            liga: urlPublicacionIG(p.codigo),
+            ts: e.ts || Date.now(),
+            encontradaEn: [...e.fuentes].join(', ')
+          });
+        }
+
+        // 2c) IA, revisión en el sistema y escritura de este bloque
+        const veredictos = await filtrarRelevancia(cfg, tema, publicaciones, m => bitacora(m, 'aviso'));
+        const relevantes = [];
+        const descartadas = [];
+        for (const p of publicaciones) {
+          const v = veredictos.get(p.id) || { relevante: null, motivo: '' };
+          (v.relevante === false ? descartadas : relevantes).push(fila(p, v));
+        }
+        const enSistema = await revisarEnSistema(cfg, relevantes.map(f => f[4]), tema.temasEfinfo, m => bitacora(m, 'aviso'));
+        for (const f of relevantes) {
+          const r = enSistema.get(f[4]) || { estado: 'Sin revisar', detalle: '' };
+          if (r.estado === 'Sí' || r.estado === 'Probable') t.yaEnSistema++;
+          f.push(r.estado, r.detalle);
+        }
+        await agregarFilas(diario.id, hojaCliente, relevantes);
+        if (descartadas.length) {
+          await asegurarHoja(diario, HOJA_DESCARTADAS, COLUMNAS_DESCARTADAS);
+          const yaDesc = await leerColumna(diario.id, HOJA_DESCARTADAS, COL_LIGA_DESCARTADAS);
+          await agregarFilas(diario.id, HOJA_DESCARTADAS,
+            descartadas.filter(f => !yaDesc.has(f[4])).map(f => [tema.cliente, ...f]));
+        }
+        t.relevantes += relevantes.length;
+        t.descartadas += descartadas.length;
+        totalNuevas += relevantes.length;
+        await bitacora(`  Guardadas ${k} de ${pendientes.length}: ${t.relevantes} relevantes hasta ahora.`);
       }
-      await agregarFilas(diario.id, hojaCliente, relevantes);
-      totalNuevas += relevantes.length;
-      if (descartadas.length) {
-        await asegurarHoja(diario, HOJA_DESCARTADAS, COLUMNAS_DESCARTADAS);
-        const yaDesc = await leerColumna(diario.id, HOJA_DESCARTADAS, COL_LIGA_DESCARTADAS);
-        await agregarFilas(diario.id, HOJA_DESCARTADAS,
-          descartadas.filter(f => !yaDesc.has(f[4])).map(f => [tema.cliente, ...f]));
+      const faltan = pendientes.length - k;
+      if (faltan > 0 && limitado) {
+        notas.push(`Instagram limitó la lectura: faltan ${faltan}`);
+        await bitacora(`  Instagram sigue limitando: quedan ${faltan} sin leer. Vuelve a correr en 1 a 2 horas; ` +
+          'solo leerá las que faltan.', 'aviso');
       }
+
       await agregarFilas(diario.id, HOJA_RESUMEN, [[
-        corrida, tema.cliente, tema.tema, encontrados.size, relevantes.length, descartadas.length,
-        relevantes.length, notas.join('; '), yaEnSistema
+        corrida, tema.cliente, tema.tema, encontrados.size, t.relevantes, t.descartadas,
+        t.relevantes, notas.join('; '), t.yaEnSistema
       ]]);
-      await bitacora(`  ${relevantes.length} relevantes nuevas (${yaEnSistema} ya en el sistema, ` +
-        `${relevantes.length - yaEnSistema} por revisar), ${descartadas.length} descartadas.`);
+      await bitacora(`  ${encontrados.size} del periodo, ${t.leidas} leídas, ${t.otroIdioma} en otro idioma, ` +
+        `${t.excluidas} con palabras excluidas. ${t.relevantes} relevantes nuevas (${t.yaEnSistema} ya en el sistema, ` +
+        `${t.relevantes - t.yaEnSistema} por revisar), ${t.descartadas} descartadas.`);
+      if (limitado) {
+        await bitacora('Se detuvo la corrida porque Instagram limitó la lectura. Lo leído ya está en el Sheet.', 'aviso');
+        break;
+      }
       await estado({ avance: { hechos: i + 1, total: temas.length } });
       if (i < temas.length - 1) await dormir(5000 + Math.random() * 5000);
     }
