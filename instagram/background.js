@@ -47,7 +47,17 @@ chrome.runtime.onMessage.addListener((msg, _sender, responder) => {
       correr();
       return { ok: true };
     },
-    detener: async () => { cancelar = true; return { ok: true }; },
+    detener: async () => {
+      if (corriendo) {
+        cancelar = true;
+        await bitacora('Deteniendo… se guarda lo que ya se leyó.', 'aviso');
+      } else {
+        // La extensión se reinició a media corrida: no hay nada corriendo, solo quedó el estado.
+        await bitacora('No había una búsqueda activa (la extensión se reinició). Listo para correr de nuevo.', 'aviso');
+        await estado({ corriendo: false, fin: Date.now() });
+      }
+      return { ok: true };
+    },
     revisarPerfiles: async () => {
       if (corriendo) return { ok: false, error: 'Ya hay una búsqueda o revisión en curso.' };
       correrPerfiles(msg.sheet);
@@ -251,7 +261,7 @@ async function correr() {
             if (limites >= ESPERAS_LIMITE.length) { limitado = true; break; }
             const min = ESPERAS_LIMITE[limites++];
             await bitacora(`  Instagram pidió esperar; pausa de ${min} minutos (${k} de ${pendientes.length} leídas)…`, 'aviso');
-            await dormir(min * 60000);
+            await esperarCancelable(min * 60000);
           } else {
             limites = 0;
           }
@@ -348,6 +358,12 @@ async function visitarPerfil(tabId, cuenta) {
   return p || { error: 'la página no respondió' };
 }
 
+// Espera larga que se corta en cuanto el usuario presiona Detener.
+async function esperarCancelable(ms) {
+  const fin = Date.now() + ms;
+  while (Date.now() < fin && !cancelar) await dormir(Math.min(1000, fin - Date.now()));
+}
+
 // ---------- Revisar perfiles (botón aparte) ----------
 
 async function correrPerfiles(sheetUrl) {
@@ -390,3 +406,4 @@ async function correrPerfiles(sheetUrl) {
 }
 
 chrome.runtime.onStartup.addListener(() => estado({ corriendo: false }));
+chrome.runtime.onInstalled.addListener(() => estado({ corriendo: false }));

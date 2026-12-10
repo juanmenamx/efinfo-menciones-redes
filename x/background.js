@@ -42,7 +42,17 @@ chrome.runtime.onMessage.addListener((msg, _sender, responder) => {
       correr();
       return { ok: true };
     },
-    detener: async () => { cancelar = true; return { ok: true }; },
+    detener: async () => {
+      if (corriendo) {
+        cancelar = true;
+        await bitacora('Deteniendo… se guarda lo que ya se leyó.', 'aviso');
+      } else {
+        // La extensión se reinició a media corrida: no hay nada corriendo, solo quedó el estado.
+        await bitacora('No había una búsqueda activa (la extensión se reinició). Listo para correr de nuevo.', 'aviso');
+        await estado({ corriendo: false, fin: Date.now() });
+      }
+      return { ok: true };
+    },
     revisarPerfiles: async () => {
       if (corriendo) return { ok: false, error: 'Ya hay una búsqueda o revisión en curso.' };
       correrPerfiles(msg.sheet);
@@ -344,3 +354,4 @@ async function correrPerfiles(sheetUrl) {
 }
 
 chrome.runtime.onStartup.addListener(() => estado({ corriendo: false }));
+chrome.runtime.onInstalled.addListener(() => estado({ corriendo: false }));
