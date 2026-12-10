@@ -94,6 +94,13 @@ cliente y si está sin multimedia. La hoja Resumen suma cuántas ya estaban en e
 - Columna opcional del Sheet maestro **IDs de tema EFINFO** (números separados por coma): con ella la revisión
   también dice si la nota existente ya tiene ese tema ("mismo tema").
 
+## Primero se pregunta al sistema
+
+Antes de abrir cada publicación, la extensión manda sus ligas al sistema EFINFO (checkDuplicates).
+Las que ya están (**Sí** o **Probable**, por ejemplo las que trajo Determ) no se abren: se escriben en
+la hoja en verde con el texto "(ya estaba en el sistema; no se abrió)". Solo se abren las que faltan, así
+Instagram recibe muchas menos consultas. Si no hay clave del sistema en Opciones, se abren todas.
+
 ## Revisar perfiles (botón aparte)
 
 En el popup, **Revisar perfiles** toma el Sheet de la última corrida (o el que pegues en el campo de al lado) y,

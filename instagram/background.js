@@ -227,8 +227,8 @@ async function correr() {
       const hojaCliente = nombreHoja(tema.cliente);
       await asegurarHoja(diario, hojaCliente, COLUMNAS);
       const yaEnHoja = await leerColumna(diario.id, hojaCliente, COL_LIGA);
-      const pendientes = [...encontrados.values()].filter(e => !yaEnHoja.has(urlPublicacionIG(e.codigo)));
-      const porCodigo = new Map(pendientes.map(e => [e.codigo, e]));
+      const nuevas = [...encontrados.values()].filter(e => !yaEnHoja.has(urlPublicacionIG(e.codigo)));
+      const porCodigo = new Map(nuevas.map(e => [e.codigo, e]));
       const excluir = tema.excluir.map(normalizar);
       const capturada = horaLocal();
       const fila = (p, v) => [
@@ -238,7 +238,32 @@ async function correr() {
         p.meGusta, p.comentarios,
         v.relevante === true ? 'Relevante' : v.relevante === false ? 'Descartada' : 'Sin revisar', v.motivo, capturada
       ];
-      const t = { leidas: 0, otroIdioma: 0, excluidas: 0, relevantes: 0, descartadas: 0, yaEnSistema: 0 };
+      const t = { leidas: 0, otroIdioma: 0, excluidas: 0, relevantes: 0, descartadas: 0, yaEnSistema: 0, sinAbrir: 0 };
+
+      // 1b) Antes de abrir nada, preguntar al sistema EFINFO con la liga: las que ya están (p. ej. las
+      //     que trajo Determ) no se abren, así Instagram recibe muchas menos consultas.
+      const previo = nuevas.length
+        ? await revisarEnSistema(cfg, nuevas.map(e => urlPublicacionIG(e.codigo)), tema.temasEfinfo, m => bitacora(m, 'aviso'))
+        : new Map();
+      const yaEsta = e => ['Sí', 'Probable'].includes((previo.get(urlPublicacionIG(e.codigo)) || {}).estado);
+      const enSistemaAntes = nuevas.filter(yaEsta);
+      const pendientes = nuevas.filter(e => !yaEsta(e));
+      if (enSistemaAntes.length) {
+        await agregarFilas(diario.id, hojaCliente, enSistemaAntes.map(e => {
+          const liga = urlPublicacionIG(e.codigo);
+          const r = previo.get(liga);
+          return [
+            horaLocal(new Date(e.ts || Date.now())), tema.tema, '', '(ya estaba en el sistema; no se abrió)', liga,
+            e.tipo === 'reel' ? 'Reel' : 'Publicación', [...e.fuentes].join(', '), '', '', '',
+            'Sin revisar', 'No se abrió porque ya estaba en el sistema', capturada, r.estado, r.detalle
+          ];
+        }));
+        t.yaEnSistema += enSistemaAntes.length;
+        t.sinAbrir = enSistemaAntes.length;
+      }
+      if (nuevas.length) {
+        await bitacora(`  ${nuevas.length} nuevas en el periodo: ${enSistemaAntes.length} ya estaban en el sistema (no se abren).`);
+      }
       if (pendientes.length) {
         await bitacora(`  ${pendientes.length} publicaciones por leer (se guardan cada ${BLOQUE_GUARDADO}).`);
       }
@@ -297,7 +322,10 @@ async function correr() {
           const v = veredictos.get(p.id) || { relevante: null, motivo: '' };
           (v.relevante === false ? descartadas : relevantes).push(fila(p, v));
         }
-        const enSistema = await revisarEnSistema(cfg, relevantes.map(f => f[4]), tema.temasEfinfo, m => bitacora(m, 'aviso'));
+        // Se reutiliza la revisión previa; solo se vuelve a preguntar por las que no quedaron revisadas.
+        const repetir = relevantes.map(f => f[4]).filter(u => !['No', 'No confirmado'].includes((previo.get(u) || {}).estado));
+        const segunda = await revisarEnSistema(cfg, repetir, tema.temasEfinfo, m => bitacora(m, 'aviso'));
+        const enSistema = new Map([...previo, ...segunda]);
         for (const f of relevantes) {
           const r = enSistema.get(f[4]) || { estado: 'Sin revisar', detalle: '' };
           if (r.estado === 'Sí' || r.estado === 'Probable') t.yaEnSistema++;
@@ -327,8 +355,9 @@ async function correr() {
         t.relevantes, notas.join('; '), t.yaEnSistema
       ]]);
       await bitacora(`  ${encontrados.size} del periodo, ${t.leidas} leídas, ${t.otroIdioma} en otro idioma, ` +
-        `${t.excluidas} con palabras excluidas. ${t.relevantes} relevantes nuevas (${t.yaEnSistema} ya en el sistema, ` +
-        `${t.relevantes - t.yaEnSistema} por revisar), ${t.descartadas} descartadas.`);
+        `${t.excluidas} con palabras excluidas. ${t.relevantes} relevantes nuevas (${t.yaEnSistema - t.sinAbrir} ya en el sistema, ` +
+        `${t.relevantes - (t.yaEnSistema - t.sinAbrir)} por revisar), ${t.descartadas} descartadas` +
+        (t.sinAbrir ? `; ${t.sinAbrir} ya estaban en el sistema y no se abrieron.` : '.'));
       if (limitado) {
         await bitacora('Se detuvo la corrida porque Instagram limitó la lectura. Lo leído ya está en el Sheet.', 'aviso');
         break;
