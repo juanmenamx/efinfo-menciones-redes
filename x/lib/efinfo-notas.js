@@ -10,6 +10,42 @@ const dormir = ms => new Promise(r => setTimeout(r, ms));
 
 export class ErrorSesionEfinfo extends Error {}
 
+// ---------- Sesión (documento "Autenticación") ----------
+// POST auth/Auth/login con usuario y contraseña de EFINFO (app "scsn"). El token dura 3 días y no se renueva:
+// se guarda solo el token (nunca la contraseña) y, al caducar, hay que volver a iniciar sesión en Opciones.
+
+const CLAVE_SESION = 'efinfoSesion';
+const DURACION_MS = 3 * 24 * 3600 * 1000;
+
+export async function sesionEfinfo() {
+  const { [CLAVE_SESION]: s } = await chrome.storage.local.get(CLAVE_SESION);
+  return s && s.token && s.vence > Date.now() ? s : null;
+}
+
+export async function cerrarSesionEfinfo() {
+  await chrome.storage.local.remove(CLAVE_SESION);
+}
+
+export async function iniciarSesionEfinfo(cfg, usuario, contrasena) {
+  if (!cfg.efinfoApiKey) throw new Error('Primero guarda la clave del sistema (x-api-key).');
+  const res = await fetch(baseEfinfo(cfg) + 'auth/Auth/login', {
+    method: 'POST',
+    credentials: 'omit',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': cfg.efinfoApiKey },
+    body: JSON.stringify({ username: usuario, password: contrasena, app: 'scsn' })
+  });
+  let j = null;
+  try { j = await res.json(); } catch (e) { /* sin JSON */ }
+  if (!j || !j.success || !j.data || !j.data.token) {
+    throw new Error((j && typeof j.data === 'string' && j.data) || `el sistema respondió ${res.status}`);
+  }
+  const u = j.data.user || {};
+  if (!u.idData4) throw new Error('El usuario no tiene idData4: el sistema no le dejará crear notas. Pide que lo den de alta.');
+  const sesion = { token: j.data.token, usuario: u.username || usuario, idData4: u.idData4, rol: u.rol || '', vence: Date.now() + DURACION_MS - 10 * 60000 };
+  await chrome.storage.local.set({ [CLAVE_SESION]: sesion });
+  return sesion;
+}
+
 export function baseEfinfo(cfg) {
   const u = cfg.efinfoApiUrl || 'https://pmedia.efinf.com/apisc/rs/Notas/checkDuplicates';
   const i = u.indexOf('/rs/');
@@ -18,21 +54,29 @@ export function baseEfinfo(cfg) {
 
 async function api(cfg, metodo, ruta, cuerpo) {
   if (!cfg.efinfoApiKey) throw new ErrorSesionEfinfo('Falta la clave del sistema (x-api-key) en Opciones.');
-  if (!cfg.efinfoToken) throw new ErrorSesionEfinfo('Falta el token del sistema en Opciones.');
+  const sesion = await sesionEfinfo();
+  if (!sesion) throw new ErrorSesionEfinfo('Inicia sesión del sistema en Opciones (la sesión dura 3 días).');
   for (let intento = 0; intento < 3; intento++) {
     const res = await fetch(baseEfinfo(cfg) + ruta, {
       method: metodo,
       credentials: 'omit',
       headers: {
         'x-api-key': cfg.efinfoApiKey,
-        Authorization: `Bearer ${cfg.efinfoToken}`,
+        Authorization: `Bearer ${sesion.token}`,
         ...(cuerpo ? { 'Content-Type': 'application/json' } : {})
       },
       body: cuerpo ? JSON.stringify(cuerpo) : undefined
     });
-    if (res.status === 401) throw new ErrorSesionEfinfo('El token del sistema no es válido o caducó; actualízalo en Opciones.');
     let j = null;
     try { j = await res.json(); } catch (e) { /* sin JSON */ }
+    if (res.status === 401 || (j && j.status === 401)) {
+      const msg = j && typeof j.data === 'string' ? j.data : 'sin detalle';
+      if (/token de usuario/i.test(msg)) {
+        await cerrarSesionEfinfo();
+        throw new ErrorSesionEfinfo('La sesión del sistema caducó; vuelve a iniciar sesión en Opciones.');
+      }
+      throw new ErrorSesionEfinfo(`Clave del sistema (x-api-key): ${msg}. Pide a EFINFO que la revise.`);
+    }
     if ((res.status === 429 || res.status >= 500) && intento < 2) { await dormir(4000 * (intento + 1)); continue; }
     if (!j) throw new Error(`el sistema respondió ${res.status} sin JSON`);
     if (j.success === false) throw new Error(typeof j.data === 'string' ? j.data : `error ${j.status || res.status}`);

@@ -1,4 +1,5 @@
 import { getConfig, saveConfig, parseSheetId, parseFolderId, MODELOS_SUGERIDOS } from './lib/config.js';
+import { sesionEfinfo, iniciarSesionEfinfo, cerrarSesionEfinfo } from './lib/efinfo-notas.js';
 
 const $ = id => document.getElementById(id);
 
@@ -23,7 +24,6 @@ async function cargar() {
   $('clave').value = c.aiKey;
   $('efinfoKey').value = c.efinfoApiKey;
   $('efinfoUrl').value = c.efinfoApiUrl;
-  $('efinfoToken').value = c.efinfoToken || '';
   $('genPub').value = c.idGeneroPublicacion || '';
   $('genReel').value = c.idGeneroReel || '';
   placeholderModelo();
@@ -42,7 +42,6 @@ async function guardar() {
     aiModel: $('modelo').value.trim(),
     aiKey: $('clave').value.trim(),
     efinfoApiKey: $('efinfoKey').value.trim(),
-    efinfoToken: $('efinfoToken').value.trim(),
     idGeneroPublicacion: $('genPub').value.trim(),
     idGeneroReel: $('genReel').value.trim(),
     efinfoApiUrl: $('efinfoUrl').value.trim() || 'https://pmedia.efinf.com/apisc/rs/Notas/checkDuplicates'
@@ -100,3 +99,28 @@ $('probarIA').onclick = async () => {
 };
 
 cargar();
+
+// ---------- Sesión del sistema EFINFO ----------
+async function pintarSesion() {
+  const s = await sesionEfinfo();
+  $('sesionEstado').className = 'msg ' + (s ? 'ok' : '');
+  $('sesionEstado').textContent = s
+    ? `Sesión iniciada como ${s.usuario}; vence el ${new Date(s.vence).toLocaleString('es-MX')}.`
+    : 'Sin sesión del sistema.';
+}
+$('efLogin').onclick = async () => {
+  $('sesionEstado').className = 'msg';
+  $('sesionEstado').textContent = 'Iniciando sesión…';
+  try {
+    // Usa la clave del sistema escrita en el formulario aunque todavía no se haya guardado
+    const cfg = { ...(await getConfig()), efinfoApiKey: $('efinfoKey').value.trim(), efinfoApiUrl: $('efinfoUrl').value.trim() };
+    await iniciarSesionEfinfo(cfg, $('efUsuario').value.trim(), $('efContrasena').value);
+    $('efContrasena').value = '';
+    await pintarSesion();
+  } catch (e) {
+    $('sesionEstado').className = 'msg error';
+    $('sesionEstado').textContent = `No se pudo iniciar sesión: ${e.message}`;
+  }
+};
+$('efLogout').onclick = async () => { await cerrarSesionEfinfo(); await pintarSesion(); };
+pintarSesion();

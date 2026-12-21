@@ -120,7 +120,7 @@ columnas **Encabezado**, **Síntesis** y **Calificación** (positivo, negativo o
 Si se repite una subida que falló a medias, la extensión usa la misma clave de idempotencia y el sistema no
 duplica la nota.
 
-Requiere en Opciones la clave del sistema (x-api-key) y el **token del sistema (Bearer)**. Si la caché no trae
+Requiere en Opciones la clave del sistema (x-api-key) e **iniciar sesión** con tu usuario y contraseña de EFINFO (aplicación Redes sociales). La sesión dura 3 días; la contraseña no se guarda, solo el token, y al caducar la extensión pide volver a iniciar sesión. Si la caché no trae
 el género de la publicación, se usa el id que pongas en Opciones.
 
 ## Revisar perfiles (botón aparte)

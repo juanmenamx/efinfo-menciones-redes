@@ -95,10 +95,18 @@
 
     <fieldset>
       <legend>Subir notas al sistema</legend>
-      <label for="efinfoToken">Token del sistema (Bearer)</label>
-      <input id="efinfoToken" type="password" autocomplete="off">
       <small>Lo usa el botón "Subir marcadas". La API del sistema baja el testigo (imagen o video original) y crea la
-        nota con el encabezado, la síntesis y la calificación que revisaste en el Sheet.</small>
+        nota con el encabezado, la síntesis y la calificación que revisaste en el Sheet. Inicia sesión con tu usuario
+        de EFINFO (aplicación Redes sociales): la sesión dura 3 días. La contraseña no se guarda.</small>
+      <div id="sesionEstado" class="msg"></div>
+      <label for="efUsuario">Usuario de EFINFO</label>
+      <input id="efUsuario" autocomplete="username">
+      <label for="efContrasena">Contraseña</label>
+      <input id="efContrasena" type="password" autocomplete="current-password">
+      <div class="fila">
+        <button id="efLogin" class="sec">Iniciar sesión</button>
+        <button id="efLogout" class="sec">Cerrar sesión</button>
+      </div>
       <label for="genPub">Id de género para publicaciones (solo si la caché no lo trae)</label>
       <input id="genPub" inputmode="numeric">
       <label for="genReel">Id de género para reels (solo si la caché no lo trae)</label>
