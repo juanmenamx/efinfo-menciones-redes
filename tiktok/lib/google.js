@@ -246,9 +246,10 @@ async function asegurarHojaBase(diario, titulo, encabezados) {
   diario.hojas.add(titulo);
 }
 
-// Todas las filas de una hoja (valores formateados).
-export async function leerHoja(id, hoja) {
-  const r = await gfetch(`${SHEETS}/${id}/values/${encodeURIComponent(rango(hoja, 'A1:ZZ'))}`);
+// Todas las filas de una hoja (valores formateados; con crudo, casillas como true/false y números como número).
+export async function leerHoja(id, hoja, { crudo = false } = {}) {
+  const r = await gfetch(`${SHEETS}/${id}/values/${encodeURIComponent(rango(hoja, 'A1:ZZ'))}` +
+    (crudo ? '?valueRenderOption=UNFORMATTED_VALUE' : ''));
   return r.values || [];
 }
 

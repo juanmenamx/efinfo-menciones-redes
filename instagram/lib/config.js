@@ -12,7 +12,10 @@ export const DEFAULTS = {
   rangoHasta: '',
   idioma: 'es',           // es | en | pt | todos
   efinfoApiKey: '',       // x-api-key del sistema EFINFO (checkDuplicates)
-  efinfoApiUrl: 'https://pmedia.efinf.com/apisc/rs/Notas/checkDuplicates'
+  efinfoApiUrl: 'https://pmedia.efinf.com/apisc/rs/Notas/checkDuplicates',
+  efinfoToken: '',        // token del sistema (Authorization: Bearer) para subir notas
+  idGeneroPublicacion: '',// id de género si la caché no lo trae (publicación)
+  idGeneroReel: ''        // id de género si la caché no lo trae (reel)
 };
 
 export const MODELOS_SUGERIDOS = {

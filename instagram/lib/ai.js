@@ -172,3 +172,44 @@ export async function clasificarPaisPerfiles(cfg, perfiles, avisar = () => {}) {
   }
   return r;
 }
+
+// ---------- Propuesta de nota (encabezado, síntesis, calificación) para subir al sistema ----------
+
+const SISTEMA_NOTA = `Eres editor de monitoreo de medios en México (EFINFO). Para cada publicación de redes sociales
+escribe la ficha de la nota en español:
+- encabezado: una línea informativa en tercera persona, de 60 a 150 caracteres, que diga quién publica y qué
+  (p. ej. "MNI Noticias comparte imagen promocional de la película Avengers Doomsday en un cine"). Sin comillas
+  ni emojis ni hashtags.
+- abstract: síntesis de 1 a 2 oraciones (máx. 300 caracteres) con lo que dice la publicación sobre el tema.
+- calificacion: para el CLIENTE, "positivo", "negativo" o "neutro" según cómo lo deja la publicación.
+No inventes datos que no estén en el texto.
+Responde SOLO con JSON con esta forma exacta:
+{"resultados":[{"id":"<id>","encabezado":"...","abstract":"...","calificacion":"positivo|negativo|neutro"}]}`;
+
+// pubs: [{ id, cuenta, nombre, texto }] -> Map id -> { encabezado, abstract, calificacion }
+export async function redactarNotas(cfg, tema, pubs, avisar = () => {}) {
+  const r = new Map();
+  if (!pubs.length || cfg.aiProvider === 'none' || !cfg.aiKey) return r;
+  for (let i = 0; i < pubs.length; i += 10) {
+    const lote = pubs.slice(i, i + 10).map(p => ({
+      id: p.id, cuenta: p.cuenta, nombre: p.nombre || '', texto: (p.texto || '').slice(0, 1200)
+    }));
+    try {
+      const texto = await llamarModelo(cfg, SISTEMA_NOTA,
+        `Cliente: ${tema.cliente}\nTema: ${tema.tema}\n${tema.contexto ? `Contexto: ${tema.contexto}\n` : ''}\nPublicaciones:\n` +
+        JSON.stringify(lote));
+      const { resultados = [] } = extraerJson(texto);
+      for (const x of resultados) {
+        const c = String(x.calificacion || '').toLowerCase();
+        r.set(String(x.id), {
+          encabezado: String(x.encabezado || '').trim().slice(0, 200),
+          abstract: String(x.abstract || '').trim(),
+          calificacion: ['positivo', 'negativo', 'neutro'].includes(c) ? c : 'neutro'
+        });
+      }
+    } catch (e) {
+      avisar(`  IA (ficha de nota): ${e.message}`);
+    }
+  }
+  return r;
+}

@@ -101,6 +101,28 @@ Las que ya están (**Sí** o **Probable**, por ejemplo las que trajo Determ) no 
 la hoja en verde con el texto "(ya estaba en el sistema; no se abrió)". Solo se abren las que faltan, así
 Instagram recibe muchas menos consultas. Si no hay clave del sistema en Opciones, se abren todas.
 
+## Subir al sistema (con revisión)
+
+Para las menciones relevantes que **no están en el sistema**, la IA propone la ficha de la nota en las
+columnas **Encabezado**, **Síntesis** y **Calificación** (positivo, negativo o neutro para el cliente).
+
+1. Una persona revisa la ficha, la corrige si hace falta y marca la casilla **Subir**.
+2. En el popup, **Subir marcadas al sistema** (usa el Sheet de la última corrida o el que pegues en el campo).
+3. Por cada fila marcada, la extensión manda la liga a la caché del sistema (`POST rs/cache-metadata`):
+   **la API de EFINFO baja el testigo** (imagen o video original) y arma la pre-nota con medio, autor y género.
+   La extensión no descarga nada de Instagram.
+4. Crea la nota (`POST rs/notas`) con el encabezado, la síntesis, el texto de la publicación como
+   transcripción, me gusta y comentarios, y los temas de la columna "IDs de tema EFINFO" del Sheet maestro con
+   la calificación. Liga la caché con la nota (`PATCH rs/cache-metadata`, `POST rs/nota-usage-cache-metadata`).
+5. Anota **Estado de subida** e **ID nota**; la fila pasa a "En el sistema = Sí" (verde). Los errores quedan
+   escritos en "Estado de subida" y la fila se puede volver a intentar.
+
+Si se repite una subida que falló a medias, la extensión usa la misma clave de idempotencia y el sistema no
+duplica la nota.
+
+Requiere en Opciones la clave del sistema (x-api-key) y el **token del sistema (Bearer)**. Si la caché no trae
+el género de la publicación, se usa el id que pongas en Opciones.
+
 ## Revisar perfiles (botón aparte)
 
 En el popup, **Revisar perfiles** toma el Sheet de la última corrida (o el que pegues en el campo de al lado) y,

@@ -118,11 +118,16 @@ export async function crearPlantillaTemas() {
 // Columnas que llena el botón "Revisar perfiles" (al final de la hoja de cada cliente).
 export const COLUMNAS_PERFIL = ['Seguidores', 'Más de 1,000', 'Ubicación del perfil', '¿México?', 'Motivo país', 'Candidata a subir'];
 
+// Columnas para subir al sistema: la IA propone encabezado, síntesis y calificación; una persona
+// las revisa y marca "Subir". El botón "Subir marcadas" llena el estado y el id de la nota.
+export const COLUMNAS_SUBIDA = ['Subir', 'Encabezado', 'Síntesis', 'Calificación', 'Estado de subida', 'ID nota'];
+
 export const COLUMNAS = [
   'Fecha publicación', 'Tema', 'Cuenta', 'Texto', 'Liga', 'Tipo', 'Encontrada en', 'Palabras encontradas',
   'Me gusta', 'Comentarios', 'Revisión IA', 'Motivo IA', 'Capturada',
   'En el sistema', 'Detalle en el sistema',
-  ...COLUMNAS_PERFIL
+  ...COLUMNAS_PERFIL,
+  ...COLUMNAS_SUBIDA
 ];
 export const COL_LIGA = 'E';
 export const HOJA_DESCARTADAS = 'Descartadas por IA';
@@ -246,9 +251,10 @@ async function asegurarHojaBase(diario, titulo, encabezados) {
   diario.hojas.add(titulo);
 }
 
-// Todas las filas de una hoja (valores formateados).
-export async function leerHoja(id, hoja) {
-  const r = await gfetch(`${SHEETS}/${id}/values/${encodeURIComponent(rango(hoja, 'A1:ZZ'))}`);
+// Todas las filas de una hoja (valores formateados; con crudo, casillas como true/false y números como número).
+export async function leerHoja(id, hoja, { crudo = false } = {}) {
+  const r = await gfetch(`${SHEETS}/${id}/values/${encodeURIComponent(rango(hoja, 'A1:ZZ'))}` +
+    (crudo ? '?valueRenderOption=UNFORMATTED_VALUE' : ''));
   return r.values || [];
 }
 
@@ -282,6 +288,24 @@ export async function asegurarColorCandidata(id, titulo, colCandidata, totalColu
               format: { backgroundColor: { red: 1, green: 0.949, blue: 0.8 } }
             }
           }
+        }
+      }]
+    })
+  });
+}
+
+// Casillas de verificación en la columna "Subir" (una sola vez por hoja).
+export async function asegurarCasillas(id, titulo, col) {
+  const meta = await gfetch(`${SHEETS}/${id}?fields=` + encodeURIComponent('sheets(properties(sheetId,title))'));
+  const hoja = (meta.sheets || []).find(s => s.properties.title === titulo);
+  if (!hoja) return;
+  await gfetch(`${SHEETS}/${id}:batchUpdate`, {
+    method: 'POST',
+    body: JSON.stringify({
+      requests: [{
+        setDataValidation: {
+          range: { sheetId: hoja.properties.sheetId, startRowIndex: 1, endRowIndex: 5000, startColumnIndex: col, endColumnIndex: col + 1 },
+          rule: { condition: { type: 'BOOLEAN' }, showCustomUi: true }
         }
       }]
     })

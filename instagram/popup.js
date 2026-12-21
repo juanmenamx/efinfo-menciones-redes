@@ -6,6 +6,7 @@ const $ = id => document.getElementById(id);
 function pintar(st = {}) {
   $('iniciar').disabled = !!st.corriendo;
   $('perfiles').disabled = !!st.corriendo;
+  $('subir').disabled = !!st.corriendo;
   $('detener').disabled = !st.corriendo;
   const av = st.avance || { hechos: 0, total: 0 };
   const pct = av.total ? Math.round((av.hechos / av.total) * 100) : 0;
@@ -57,6 +58,10 @@ $('iniciar').onclick = async () => {
 };
 $('perfiles').onclick = async () => {
   const r = await chrome.runtime.sendMessage({ tipo: 'revisarPerfiles', sheet: $('sheetPerfiles').value.trim() });
+  if (!r.ok) alert(r.error);
+};
+$('subir').onclick = async () => {
+  const r = await chrome.runtime.sendMessage({ tipo: 'subirMarcadas', sheet: $('sheetPerfiles').value.trim() });
   if (!r.ok) alert(r.error);
 };
 $('detener').onclick = () => chrome.runtime.sendMessage({ tipo: 'detener' });

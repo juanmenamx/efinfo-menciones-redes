@@ -7,11 +7,13 @@ import {
   hashtagsDeTema, cuentasDeTema, busquedasDeTema, pareceIdioma
 } from './lib/text.js';
 import {
-  leerTemas, crearPlantillaTemas, sheetDelDia, asegurarHoja, leerColumna, agregarFilas,
-  COLUMNAS, COL_LIGA, HOJA_DESCARTADAS, COLUMNAS_DESCARTADAS, COL_LIGA_DESCARTADAS,
+  leerTemas, crearPlantillaTemas, sheetDelDia, asegurarHoja, leerColumna, agregarFilas, asegurarCasillas,
+  COLUMNAS, COLUMNAS_PERFIL, COL_LIGA, HOJA_DESCARTADAS, COLUMNAS_DESCARTADAS, COL_LIGA_DESCARTADAS,
   HOJA_RESUMEN
 } from './lib/google.js';
-import { filtrarRelevancia, probarIA } from './lib/ai.js';
+import { filtrarRelevancia, probarIA, redactarNotas } from './lib/ai.js';
+import { subirMarcadas } from './lib/subir.js';
+import { ErrorSesionEfinfo } from './lib/efinfo-notas.js';
 import { revisarEnSistema } from './lib/efinfo.js';
 import { recolectarCodigosIG, leerPublicacionesIG } from './lib/ig-scraper.js';
 
@@ -56,6 +58,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, responder) => {
         await bitacora('No había una búsqueda activa (la extensión se reinició). Listo para correr de nuevo.', 'aviso');
         await estado({ corriendo: false, fin: Date.now() });
       }
+      return { ok: true };
+    },
+    subirMarcadas: async () => {
+      if (corriendo) return { ok: false, error: 'Ya hay una búsqueda o revisión en curso.' };
+      correrSubida(msg.sheet);
       return { ok: true };
     },
     revisarPerfiles: async () => {
@@ -226,6 +233,11 @@ async function correr() {
       // 2) Leer, filtrar y guardar por bloques: lo leído queda en el Sheet aunque Instagram limite después.
       const hojaCliente = nombreHoja(tema.cliente);
       await asegurarHoja(diario, hojaCliente, COLUMNAS);
+      if (!diario.casillas) diario.casillas = new Set();
+      if (!diario.casillas.has(hojaCliente)) {
+        await asegurarCasillas(diario.id, hojaCliente, COLUMNAS.indexOf('Subir'));
+        diario.casillas.add(hojaCliente);
+      }
       const yaEnHoja = await leerColumna(diario.id, hojaCliente, COL_LIGA);
       const nuevas = [...encontrados.values()].filter(e => !yaEnHoja.has(urlPublicacionIG(e.codigo)));
       const porCodigo = new Map(nuevas.map(e => [e.codigo, e]));
@@ -331,6 +343,15 @@ async function correr() {
           if (r.estado === 'Sí' || r.estado === 'Probable') t.yaEnSistema++;
           f.push(r.estado, r.detalle);
         }
+        // Ficha propuesta por la IA para las que no están en el sistema (la persona la revisa y marca "Subir")
+        const faltantes = relevantes.filter(f => !['Sí', 'Probable'].includes(f[13]));
+        const porLiga = new Map(publicaciones.map(p => [p.liga, p]));
+        const fichas = await redactarNotas(cfg, tema, faltantes.map(f => ({ ...porLiga.get(f[4]), id: f[4] })),
+          m => bitacora(m, 'aviso'));
+        for (const f of faltantes) {
+          const x = fichas.get(f[4]) || { encabezado: '', abstract: '', calificacion: '' };
+          f.push(...COLUMNAS_PERFIL.map(() => ''), false, x.encabezado, x.abstract, x.calificacion, '', '');
+        }
         await agregarFilas(diario.id, hojaCliente, relevantes);
         if (descartadas.length) {
           await asegurarHoja(diario, HOJA_DESCARTADAS, COLUMNAS_DESCARTADAS);
@@ -391,6 +412,39 @@ async function visitarPerfil(tabId, cuenta) {
 async function esperarCancelable(ms) {
   const fin = Date.now() + ms;
   while (Date.now() < fin && !cancelar) await dormir(Math.min(1000, fin - Date.now()));
+}
+
+// ---------- Subir marcadas (botón aparte) ----------
+
+async function correrSubida(sheetUrl) {
+  corriendo = true;
+  cancelar = false;
+  const { runState: previo = {} } = await chrome.storage.local.get('runState');
+  await chrome.storage.local.set({
+    runState: { corriendo: true, inicio: Date.now(), log: [], hoja: previo.hoja || null, avance: { hechos: 0, total: 0 } }
+  });
+  const despierto = setInterval(() => chrome.runtime.getPlatformInfo(), 20000);
+  try {
+    const cfg = await getConfig();
+    const sheetId = parseSheetId(sheetUrl || previo.hoja || '');
+    if (!sheetId) throw new Error('No hay Sheet: corre primero una búsqueda o pega la liga del Sheet.');
+    await estado({ hoja: `https://docs.google.com/spreadsheets/d/${sheetId}/edit` });
+    await bitacora('Subiendo al sistema las publicaciones marcadas…');
+    const temas = await leerTemas(cfg.masterSheetId);
+    const r = await subirMarcadas({
+      cfg, red: RED, sheetId, temas, bitacora,
+      avance: (hechos, total) => estado({ avance: { hechos, total } }),
+      cancelado: () => cancelar
+    });
+    await bitacora(`${cancelar ? 'Detenido' : 'Listo'}. ${r.subidas} notas subidas, ${r.errores} con error ` +
+      '(el motivo quedó en "Estado de subida").', r.errores ? 'aviso' : 'ok');
+  } catch (e) {
+    await bitacora(e instanceof ErrorSesionEfinfo ? `Sistema EFINFO: ${e.message}` : e.message, 'error');
+  } finally {
+    clearInterval(despierto);
+    corriendo = false;
+    await estado({ corriendo: false, fin: Date.now() });
+  }
 }
 
 // ---------- Revisar perfiles (botón aparte) ----------

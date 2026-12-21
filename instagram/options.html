@@ -93,6 +93,18 @@
       <input id="efinfoUrl">
     </fieldset>
 
+    <fieldset>
+      <legend>Subir notas al sistema</legend>
+      <label for="efinfoToken">Token del sistema (Bearer)</label>
+      <input id="efinfoToken" type="password" autocomplete="off">
+      <small>Lo usa el botón "Subir marcadas". La API del sistema baja el testigo (imagen o video original) y crea la
+        nota con el encabezado, la síntesis y la calificación que revisaste en el Sheet.</small>
+      <label for="genPub">Id de género para publicaciones (solo si la caché no lo trae)</label>
+      <input id="genPub" inputmode="numeric">
+      <label for="genReel">Id de género para reels (solo si la caché no lo trae)</label>
+      <input id="genReel" inputmode="numeric">
+    </fieldset>
+
     <div class="fila">
       <button id="guardar">Guardar</button>
       <span id="msgGuardar" class="ok"></span>
